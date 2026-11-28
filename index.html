@@ -290,7 +290,7 @@ function readPose(now){
 }
 function analyze(now){
   const p=pose,ls=p[11],rs=p[12],lh=p[23],rh=p[24],nose=p[0],wL=p[15],wR=p[16];
-  bodyOK=ls.v>.5&&rs.v>.5&&lh.v>.35&&rh.v>.35;feetOK=p[27].v>.35&&p[28].v>.35;
+  bodyOK=ls.v>.5&&rs.v>.5&&lh.v>.35&&rh.v>.35;feetOK=p[27].v>.25&&p[28].v>.25;
   if(!bodyOK){gest.hipsOn=gest.headOn=false;if(mode==='calib')cal.msg='Nem látlak teljesen – állj a kamera elé, 2–3 méterre';return}
   const sm=mid(ls,rs),hm=mid(lh,rh),T=Math.max(.04,dist(sm,hm)),sw=dist(ls,rs);
   gest.hipsOn=dist(wL,lh)<.4*T&&dist(wR,rh)<.4*T;
@@ -301,23 +301,26 @@ function analyze(now){
   lastP={a:wL.x,b:wL.y,c:wR.x,d:wR.y,e:hm.y};
   const k=1/S.sens,sDrop=(sm.y-base.sy)/T,hRise=(base.hy-hm.y)/T,useFeet=base.feet&&feetOK;
   const lA=useFeet?(base.ayL-p[27].y)/T:0,rA=useFeet?(base.ayR-p[28].y)/T:0;
-  const jump=hRise>.13*k&&(!useFeet||(lA>.07*k&&rA>.07*k));
+  const jump=hRise>.13*k&&(!useFeet||(lA>.07*k&&rA>.07*k))&&!(feetOK&&Math.abs(p[27].y-p[28].y)/T>.2);
   const duck=!jump&&sDrop>.3*k;
   setState('jump',jump,now);setState('duck',duck,now);
   const guard=w=>w.v>.4&&w.y<sm.y+.08*T&&w.y>nose.y-.5*T&&Math.abs(w.x-nose.x)<.8*sw;
   setState('block',guard(wL)&&guard(wR),now);
-  const leg=h=>{const kn=p[h==='L'?25:26],an=p[h==='L'?27:28],hp=h==='L'?lh:rh,ok=useFeet&&kn.v>.4&&an.v>.35;
-    return{ok,kLift:ok?(base['ky'+h]-kn.y)/T:0,aLift:ok?(base['ay'+h]-an.y)/T:0,shin:ok?(dist(kn,an)/T)/(base['shin'+h]||.9):1,hang:ok?(an.y-kn.y)/T:1,lat:ok?Math.abs(an.x-hp.x)/T:0}};
-  const LG={L:leg('L'),R:leg('R')};
+  const legOK=[25,26,27,28].every(i=>p[i].v>.2);
+  const leg=h=>{const I=h==='L'?[25,27,23]:[26,28,24],O=h==='L'?[26,28]:[25,27];
+    if(!legOK)return{ok:false,kd:0,ad:0,shin:1,hang:1,lat:0};
+    const kn=p[I[0]],an=p[I[1]],hp=p[I[2]],okn=p[O[0]],oan=p[O[1]];
+    return{ok:true,kd:(okn.y-kn.y)/T,ad:(oan.y-an.y)/T,shin:dist(kn,an)/(dist(okn,oan)||.01),hang:(an.y-kn.y)/T,lat:Math.abs(an.x-hp.x)/T}};
+  const LG={L:leg('L'),R:leg('R')};lastLG=LG;
   if(mode==='legcal'){legcalSample(LG,now);return}
-  const kUp=g=>g.ok&&g.kLift>base.kneeThr*k&&g.shin>.7&&g.hang>.22;
+  const kUp=g=>g.ok&&g.kd>base.kneeThr*k&&g.shin>.7&&g.hang>.2;
   setState('knee',!jump&&(kUp(LG.L)||kUp(LG.R)),now);
   pushHist('L',wL,p[13],sm,now);pushHist('R',wR,p[14],sm,now);
   if(!jump){const a=checkPunch('L',wL,ls,p[13],now,T,sm,hm,k),b=checkPunch('R',wR,rs,p[14],now,T,sm,hm,k);
     let c=a&&b?(a.mag>=b.mag?a:b):(a||b);
     if(c&&c.mag<c.om*1.6)c=null;
     if(c){cd.L=cd.R=now+300;cd[c.h]=now+380;hist.L.length=0;hist.R.length=0;histE.L.length=0;histE.R.length=0;playerAttack(c.h,'punch',c.type,now)}}
-  if(useFeet&&!jump){checkLeg('L',LG.L,LG.R,now,k);checkLeg('R',LG.R,LG.L,now,k)}
+  if(!jump){checkLeg('L',LG.L,now,k);checkLeg('R',LG.R,now,k)}
   if(!jump&&!duck&&Math.abs(sDrop)<.12&&Math.abs(hRise)<.08&&Math.abs(lA)<.08&&Math.abs(rA)<.08){const a=.02;base.sy+=(sm.y-base.sy)*a;base.hy+=(hm.y-base.hy)*a;if(useFeet){base.ayL+=(p[27].y-base.ayL)*a;base.ayR+=(p[28].y-base.ayR)*a;base.kyL+=(p[25].y-base.kyL)*a;base.kyR+=(p[26].y-base.kyR)*a}}
 }
 const histE={L:[],R:[]};
@@ -351,16 +354,16 @@ function checkPunch(h,w,sh,el,now,T,sm,hm,k){
   }
   return type?{h,type,mag,om}:null;
 }
+let lastLG=null;
 const legSt={L:{kick:false,upT:0,upFired:false},R:{kick:false,upT:0,upFired:false}};
-function checkLeg(h,g,o,now,k){
+function checkLeg(h,g,now,k){
   const s=legSt[h];if(!g.ok)return;
-  if(o.ok&&o.aLift>.18)return;
-  const kick=g.aLift>base.kickA*k&&(g.shin<base.kickShin||g.hang<.15||g.lat>.7);
+  const kick=g.ad>base.kickA*k&&(g.shin<.7||g.hang<.15||g.lat>.7);
   if(kick&&!s.kick&&now>=kcd[h]){s.kick=true;s.upFired=true;kcd[h]=now+600;playerAttack(h,'kick',g.lat>.7?'oldal':'elülső',now);return}
-  if(g.aLift<.12)s.kick=false;
-  const up=g.kLift>base.kneeThr*k&&g.shin>.7&&g.hang>.22;
+  if(g.ad<.12)s.kick=false;
+  const up=g.kd>base.kneeThr*k&&g.shin>.7&&g.hang>.2;
   if(up){if(!s.upT)s.upT=now;else if(!s.upFired&&!s.kick&&now-s.upT>350){s.upFired=true;practiceEvent(h,'térdemelés',now)}}
-  else if(g.kLift<.12){s.upT=0;s.upFired=false}
+  else if(g.kd<.1){s.upT=0;s.upFired=false}
 }
 const LEGSTEPS=[{id:'kneeL',side:'L',kind:'knee',fig:'térdemelés',txt:'Emeld fel a BAL térdedet csípőmagasságba, aztán tedd le'},
   {id:'kneeR',side:'R',kind:'knee',fig:'térdemelés',txt:'Emeld fel a JOBB térdedet csípőmagasságba, aztán tedd le'},
@@ -373,15 +376,15 @@ function legcalSample(LG,now){
   const st2=LEGSTEPS[lc.i];if(!st2)return;
   if(lc.done){if(now-lc.done>1000){lc.i++;if(lc.i>=LEGSTEPS.length)finishLegCal();else lcStep(now)}return}
   const g=LG[st2.side];if(!g.ok)return;
-  const v=st2.kind==='knee'?g.kLift:g.aLift;if(v>lc.peak)lc.peak=v;
-  if(st2.kind==='kick'&&g.aLift>.15)lc.minShin=Math.min(lc.minShin,g.shin);
+  const v=st2.kind==='knee'?g.kd:g.ad;if(v>lc.peak)lc.peak=v;
+  if(st2.kind==='kick'&&g.ad>.15)lc.minShin=Math.min(lc.minShin,g.shin);
   if(lc.peak>.2&&v<.1){lc.res[st2.id]={peak:lc.peak,minShin:lc.minShin};lc.done=now;lc.ok=true;SFX.perfect()}
   else if(now-lc.t0>12000){lc.done=now;lc.ok=false;SFX.bad()}
 }
 function finishLegCal(){
   const r=lc.res,kn=[r.kneeL,r.kneeR].filter(Boolean).map(x=>x.peak),kk=[r.kickL,r.kickR].filter(Boolean);
-  if(kn.length)base.kneeThr=Math.min(.45,Math.max(.18,Math.min(...kn)*.55));
-  if(kk.length){base.kickA=Math.min(.4,Math.max(.15,Math.min(...kk.map(x=>x.peak))*.55));const ms=Math.max(...kk.map(x=>x.minShin));if(ms<5)base.kickShin=Math.min(.85,Math.max(.55,ms+.15))}
+  if(kn.length)base.kneeThr=Math.min(.4,Math.max(.15,Math.min(...kn)*.5));
+  if(kk.length)base.kickA=Math.min(.4,Math.max(.15,Math.min(...kk.map(x=>x.peak))*.5));
   afterCal();
 }
 function afterCal(){if(cal.after==='resume'&&G){mode='play'}else newGame(cal.after==='practice')}
@@ -393,8 +396,8 @@ function calibSample(sm,hm,T,sw,p,now){
   if(!still){cal.msg='Állj nyugodtan, kezek lent';return}
   cal.msg=feetOK?'Szuper, maradj így…':'A lábad nem látszik: rúgás nélkül játszunk';
   const s=cal.sum||(cal.sum={sy:0,hy:0,ayL:0,ayR:0,kyL:0,kyR:0,shL:0,shR:0});s.sy+=sm.y;s.hy+=hm.y;s.ayL+=p[27].y;s.ayR+=p[28].y;s.kyL+=p[25].y;s.kyR+=p[26].y;s.shL+=dist(p[25],p[27])/T;s.shR+=dist(p[26],p[28])/T;cal.n++;
-  if(cal.n>=30){const n=cal.n;base={sy:s.sy/n,hy:s.hy/n,ayL:s.ayL/n,ayR:s.ayR/n,kyL:s.kyL/n,kyR:s.kyR/n,shinL:s.shL/n,shinR:s.shR/n,feet:feetOK,kneeThr:.3,kickA:.3,kickShin:.65};SFX.perfect();
-    if(feetOK)startLegCal(now);else afterCal()}
+  if(cal.n>=30){const n=cal.n;base={sy:s.sy/n,hy:s.hy/n,ayL:s.ayL/n,ayR:s.ayR/n,kyL:s.kyL/n,kyR:s.kyR/n,shinL:s.shL/n,shinR:s.shR/n,feet:feetOK,kneeThr:.25,kickA:.3};SFX.perfect();
+    startLegCal(now)}
 }
 function gestures(now,dt){
   if(input!=='cam'||!bodyOK||now-seenAt>500){gest.hips=gest.head=0;gest.lock=false;return}
@@ -603,14 +606,21 @@ function drawPractice(now){
   if(input==='cam'&&camOn){cx.fillStyle='#000';cx.fillRect(vx-3,vy-3,vw+6,vh+6);drawVideo(vx,vy,vw,vh);skeleton(vx,vy,vw,vh,bodyOK?'#9fe07a':'#ff9b7a');
     const cf=Math.round(Math.max(14,vw/22));let px=vx;cx.font=`800 ${cf}px 'Alegreya Sans',sans-serif`;
     for(const[l,on]of[['Blokk',st.on.block],['Guggolás',st.on.duck],['Ugrás',st.on.jump],['Térd fent',st.on.knee]]){const w2=cx.measureText(l).width+cf;cx.fillStyle=on?'#f2c14e':'rgba(255,255,255,.12)';rr(px,vy+vh+8,w2,cf*1.6,cf*.8);cx.fillStyle=on?'#2a1708':'#fff7e6';cx.textAlign='center';cx.textBaseline='middle';cx.fillText(l,px+w2/2,vy+vh+8+cf*.8);px+=w2+6}}
+  if(input==='cam'&&camOn){const lf=Math.round(Math.max(13,Math.min(18,vw/28))),y0=vy+vh+lf*3.4,bw=vw;
+    const g=lastLG,thrK=base?base.kneeThr:.25,thrA=base?base.kickA:.3;
+    txt(g&&g.ok?'Lábak: látszanak':'Lábak: NEM látszanak jól (fény, háttér, távolság)',vx,y0,lf,g&&g.ok?'#9fe07a':'#ff9b7a','left');
+    if(g&&g.ok)[['Bal térd',g.L.kd/thrK],['Jobb térd',g.R.kd/thrK],['Bal lábfej',g.L.ad/thrA],['Jobb lábfej',g.R.ad/thrA]].forEach(([l,v],i)=>{const yy=y0+lf*1.5*(i+1);
+      txt(l,vx,yy,lf,'#fff7e6','left');const bx=vx+lf*6,bl=bw-lf*6;cx.fillStyle='rgba(255,255,255,.12)';rr(bx,yy-lf*.4,bl,lf*.8,lf*.4);
+      const f=Math.max(0,Math.min(1.5,v))/1.5;cx.fillStyle=v>=1?'#f2c14e':'#8fb3d9';if(f>0)rr(bx,yy-lf*.4,Math.max(lf*.8,bl*f),lf*.8,lf*.4);
+      cx.fillStyle='#fff7e6';cx.fillRect(bx+bl/1.5,yy-lf*.6,2,lf*1.2)})}
   const big=Math.round(Math.max(34,Math.min(aw*.11,ah*.13,96)));
   const k=G.moveKey,age=now-G.moveT,cxF=ax+aw/2;
   if(k){const pop=age<180?1.25-age/180*.25:1,fresh=age<2500;cx.globalAlpha=fresh?1:.45;
     const fs=Math.min(ah*.48,aw*.55);drawFigure(k,cxF,ay+ah*.08+fs*1.02,fs);
     cx.save();cx.translate(cxF,ay+ah*.08+fs*1.02+big*.95);cx.scale(pop,pop);txt(G.move,0,0,big,'#f2c14e');cx.restore();cx.globalAlpha=1}
   else{txt('Üss, rúgj, guggolj…',cxF,ay+ah*.35,Math.round(big*.6),'#fff7e6');txt('itt látod, mit ismertem fel',cxF,ay+ah*.35+big*.8,Math.round(big*.4),'#ffe6b0')}
-  const ent=Object.entries(G.cnt).sort((a,b)=>b[1]-a[1]).slice(0,port?6:8),lf=Math.round(Math.max(14,Math.min(20,H*.028)));
-  if(ent.length){const cols=port?2:1,bw=port?W*.44:Math.min(260,vw),bx=port?W*.04:vx,by=port?H-lf*1.5*Math.ceil(ent.length/2)-14:vy+vh+lf*3.2;
+  const ent=Object.entries(G.cnt).sort((a,b)=>b[1]-a[1]).slice(0,6),lf=Math.round(Math.max(14,Math.min(20,H*.028)));
+  if(ent.length){const cols=2,bw=port?W*.44:aw*.4,bx=port?W*.04:ax+aw*.06,by=H-lf*1.5*Math.ceil(ent.length/2)-14;
     ent.forEach(([m,n],i)=>{const c=i%cols,r2=Math.floor(i/cols),x0=bx+c*(bw+W*.04),y0=by+r2*lf*1.5;if(y0>H-lf)return;txt(m,x0,y0,lf,'#fff7e6','left');txt(String(n),x0+bw,y0,lf,'#f2c14e','right')})}
 }
 function drawLegcal(now){
@@ -624,7 +634,7 @@ function drawLegcal(now){
   drawFigure({side:s2.side,type:s2.fig},fx,fy,fs);
   const lf=Math.round(Math.max(18,Math.min(30,H*.04)));
   if(lc.done)txt(lc.ok?'Megvan! ✓':'Kihagyva – megyünk tovább',fx,fy+lf*1.6,lf,lc.ok?'#9fe07a':'#ff9b7a');
-  else{const left=Math.max(0,12-(now-lc.t0)/1000);txt(`Még ${Math.ceil(left)} mp`,fx,fy+lf*1.6,Math.round(lf*.8),'#ffe6b0')}
+  else{const left=Math.max(0,12-(now-lc.t0)/1000);txt(`Még ${Math.ceil(left)} mp`,fx,fy+lf*1.6,Math.round(lf*.8),'#ffe6b0');if(!(lastLG&&lastLG.L.ok))txt('Nem látom jól a lábad – több fény, világos háttér',fx,fy+lf*2.8,Math.round(lf*.7),'#ff9b7a')}
   txt('Két kéz a fej fölött 2 mp: lábteszt kihagyása',W/2,H*.95,Math.round(Math.max(14,H*.024)),'#fff7e6');
 }
 function render(now){
