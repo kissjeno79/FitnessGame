@@ -63,9 +63,10 @@ details summary{cursor:pointer;font-size:19px;font-weight:800;color:var(--gold);
   <p id="load"></p><p id="err"></p>
   <details open><summary>Mozdulatok</summary>
   <div class="moves">
-    <div><b>Egyenes:</b> üss előre, a kamera felé</div>
-    <div><b>Horog:</b> oldalról befelé ívelve</div>
-    <div><b>Felütés:</b> alulról felfelé</div>
+    <div><b>Egyenes:</b> üss előre, a kamera felé, a kar kinyúlik</div>
+    <div><b>Könyökütés:</b> karod szorosan behajlítva, a könyökkel oldalról befelé (2 sebzés)</div>
+    <div><b>Horog:</b> oldalról befelé, a könyök kb. vállmagasságban</div>
+    <div><b>Felütés:</b> alulról felfelé, a könyök végig lent marad</div>
     <div><b>Rúgás:</b> előre vagy oldalra, térdmagasságig elég</div>
     <div><b>Melyik kézzel:</b> amelyik oldalon az ork áll; középre bármelyikkel</div>
     <div><b>Kombó:</b> egyenes, egyenes, horog = dupla sebzés</div>
@@ -78,7 +79,7 @@ details summary{cursor:pointer;font-size:19px;font-weight:800;color:var(--gold);
     <div><b>Kezek csípőn 2 mp:</b> szünet</div>
     <div><b>Két kéz a fej fölött 2 mp:</b> teleport a menübe / folytatás</div>
   </div>
-  <p class="small">Billentyűs teszt: A/D egyenes, Q/E horog, Z/C felütés, J/L rúgás, U/O oldalrúgás, S guggolás (tartsd), W ugrás, T térd, Szóköz blokk (tartsd), P szünet.</p>
+  <p class="small">Billentyűs teszt: A/D egyenes, Q/E horog, Z/C felütés, X/V könyökütés, J/L rúgás, U/O oldalrúgás, S guggolás (tartsd), W ugrás, T térd, Szóköz blokk (tartsd), P szünet.</p>
   </details>
   <p class="small">A kamerakép nem hagyja el az eszközt, a mozgásfelismerés helyben fut. Hagyj magad körül szabad helyet.</p>
   <div class="row"><button class="alt" id="bKeys">Billentyűs teszt (kamera nélkül)</button><button class="alt" id="bReset">Haladás törlése</button></div>
@@ -210,7 +211,7 @@ function playerAttack(side,kind,type,now){
   if(!target){const o=inR[0],q=orkPos(o);G.errors.rossz++;G.combo=[];addText(kind==='kick'?'Rossz láb!':'Rossz kéz!',q.x,q.y-200*q.s,'#ff9b7a',36);SFX.bad();return}
   const ty=TYPES[target.type],q=orkPos(target),hy=q.y-250*q.s;
   if(ty.need&&ty.need!==eff){G.errors.hatas++;addText('Nem hat! '+NEED[ty.need],q.x,hy,'#ff9b7a',34);SFX.clank();return}
-  let dmg=kind==='kick'?2:1;
+  let dmg=kind==='kick'||type==='könyökütés'?2:1;
   if(target.state==='stun')dmg*=2;
   const c=G.combo;if(c.length===3&&c[0].t==='egyenes'&&c[1].t==='egyenes'&&c[2].t==='horog'){dmg*=2;G.score+=50;G.combo=[];addText('KOMBÓ! +50',W/2,H*.3,'#f2c14e',52)}
   target.hp-=dmg;target.hitAt=now;G.hits++;G.score+=25*dmg;SFX.hit();
@@ -301,29 +302,44 @@ function analyze(now){
   setState('block',guard(wL)&&guard(wR),now);
   const kneeUp=(kn,an,hp)=>kn.v>.4&&kn.y<hp.y+.22*T&&an.y-kn.y>.3*T;
   setState('knee',!jump&&(kneeUp(p[25],p[27],lh)||kneeUp(p[26],p[28],rh)),now);
-  pushHist('L',wL,sm,now);pushHist('R',wR,sm,now);
-  if(!jump){const a=checkPunch('L',wL,ls,now,T,sm,hm,k),b=checkPunch('R',wR,rs,now,T,sm,hm,k);
+  pushHist('L',wL,p[13],sm,now);pushHist('R',wR,p[14],sm,now);
+  if(!jump){const a=checkPunch('L',wL,ls,p[13],now,T,sm,hm,k),b=checkPunch('R',wR,rs,p[14],now,T,sm,hm,k);
     let c=a&&b?(a.mag>=b.mag?a:b):(a||b);
     if(c&&c.mag<c.om*1.6)c=null;
-    if(c){cd.L=cd.R=now+300;cd[c.h]=now+380;hist.L.length=0;hist.R.length=0;playerAttack(c.h,'punch',c.type,now)}}
+    if(c){cd.L=cd.R=now+300;cd[c.h]=now+380;hist.L.length=0;hist.R.length=0;histE.L.length=0;histE.R.length=0;playerAttack(c.h,'punch',c.type,now)}}
   if(useFeet&&!jump){checkKick('L',lA,rA,p[25],p[27],lh,now,T,k);checkKick('R',rA,lA,p[26],p[28],rh,now,T,k)}
   if(!jump&&!duck&&Math.abs(sDrop)<.12&&Math.abs(hRise)<.08&&Math.abs(lA)<.08&&Math.abs(rA)<.08){const a=.02;base.sy+=(sm.y-base.sy)*a;base.hy+=(hm.y-base.hy)*a;if(useFeet){base.ayL+=(p[27].y-base.ayL)*a;base.ayR+=(p[28].y-base.ayR)*a}}
 }
-function pushHist(h,w,sm,now){const b=hist[h];b.push({t:now,x:w.x-sm.x,y:w.y-sm.y,z:w.z-sm.z});while(b.length>2&&now-b[0].t>320)b.shift()}
-function ago(h,now,ms){const b=hist[h];for(let i=b.length-1;i>=0;i--)if(now-b[i].t>=ms)return b[i];return b[0]}
-function checkPunch(h,w,sh,now,T,sm,hm,k){
+const histE={L:[],R:[]};
+function pushHist(h,w,el,sm,now){for(const[b,q]of[[hist[h],w],[histE[h],el]]){b.push({t:now,x:q.x-sm.x,y:q.y-sm.y,z:q.z-sm.z});while(b.length>2&&now-b[0].t>320)b.shift()}}
+function agoB(b,now,ms){for(let i=b.length-1;i>=0;i--)if(now-b[i].t>=ms)return b[i];return b[0]}
+function ago(h,now,ms){return agoB(hist[h],now,ms)}
+function angleAt(c,a,b){const x1=a.x-c.x,y1=a.y-c.y,x2=b.x-c.x,y2=b.y-c.y,d=Math.hypot(x1,y1)*Math.hypot(x2,y2)||1;return Math.acos(Math.max(-1,Math.min(1,(x1*x2+y1*y2)/d)))*180/Math.PI}
+function checkPunch(h,w,sh,el,now,T,sm,hm,k){
   if(now<cd[h]||w.v<.35||w.y>hm.y-.1*T)return null;
   const b=hist[h],cur=b[b.length-1],o=ago(h,now,220);if(!o||!cur||now-o.t<70)return null;
+  const eb=histE[h],ec=eb[eb.length-1],eo=agoB(eb,now,220);
   const dx=(cur.x-o.x)/T,dy=(cur.y-o.y)/T,dz=(cur.z-o.z)/T,inward=h==='L'?dx:-dx,up=-dy;
+  const eIn=ec&&eo?(h==='L'?1:-1)*(ec.x-eo.x)/T:0;
   const oh=h==='L'?'R':'L',ob=hist[oh],oo=ago(oh,now,220),ow=ob[ob.length-1];
   const otherUp=oo&&ow?-(ow.y-oo.y)/T:0;
   const om=oo&&ow?Math.hypot(ow.x-oo.x,ow.y-oo.y,(ow.z-oo.z)*.7)/T:0;
-  const shr={x:sh.x-sm.x,y:sh.y-sm.y};
+  const mag=Math.hypot(dx,dy,dz*.7),elOK=el.v>.4,ang=elOK?angleAt(el,sh,w):90;
+  const elBelowSh=(el.y-sh.y)/T,elBelowW=(el.y-w.y)/T,wsd=dist(w,sh)/T,shr={x:sh.x-sm.x,y:sh.y-sm.y};
   let type=null;
-  if(up>.55*k&&up>Math.abs(dx)*1.1&&otherUp<.35&&o.y>0&&w.y<sm.y+.35*T)type='felütés';
-  else if(inward>.45*k&&inward>Math.abs(dy)&&Math.abs(w.y-sh.y)<.7*T)type='horog';
-  else{const ext=Math.hypot(cur.x-shr.x,cur.y-shr.y)/T,extO=Math.hypot(o.x-shr.x,o.y-shr.y)/T;if((-dz>.6*k||ext-extO>.5*k)&&Math.abs(w.y-sh.y)<.55*T&&otherUp<.4)type='egyenes'}
-  return type?{h,type,mag:Math.hypot(dx,dy,dz*.7),om}:null;
+  if(elOK&&wsd<.5&&eIn>.4*k&&Math.abs(elBelowSh)<.35&&eIn>=inward*.7)return{h,type:'könyökütés',mag:Math.max(mag,eIn*1.2),om};
+  if(mag<.45*k)return null;
+  if(elOK){
+    if(elBelowSh>.3&&elBelowW>.25&&up>.25)type='felütés';
+    else if(elBelowSh<.3&&Math.abs(elBelowW)<.3&&(h==='L'?w.x-el.x:el.x-w.x)>.05*T&&Math.abs(dx)>.3*k&&Math.abs(dx)>Math.abs(dy)*.7&&Math.abs(dx)>=Math.abs(dz)*.6)type='horog';
+    else if(ang>=140&&Math.abs(w.y-sh.y)<.55*T)type='egyenes';
+  }
+  if(!type){
+    if(up>.55*k&&up>Math.abs(dx)*1.1&&otherUp<.35&&o.y>0&&w.y<sm.y+.35*T)type='felütés';
+    else if(inward>.45*k&&inward>Math.abs(dy)&&Math.abs(w.y-sh.y)<.7*T)type='horog';
+    else{const ext=Math.hypot(cur.x-shr.x,cur.y-shr.y)/T,extO=Math.hypot(o.x-shr.x,o.y-shr.y)/T;if((-dz>.6*k||ext-extO>.5*k)&&Math.abs(w.y-sh.y)<.55*T&&otherUp<.4)type='egyenes'}
+  }
+  return type?{h,type,mag,om}:null;
 }
 function checkKick(h,lift,other,kn,an,hp,now,T,k){
   if(now<kcd[h])return;
@@ -352,7 +368,7 @@ function gestures(now,dt){
 
 /* ---------- billentyűzet ---------- */
 const keys=new Set();let kJump=-1e9,kKnee=-1e9;
-const KMAP={a:['L','punch','egyenes'],d:['R','punch','egyenes'],q:['L','punch','horog'],e:['R','punch','horog'],z:['L','punch','felütés'],c:['R','punch','felütés'],j:['L','kick','elülső'],l:['R','kick','elülső'],u:['L','kick','oldal'],o:['R','kick','oldal']};
+const KMAP={a:['L','punch','egyenes'],d:['R','punch','egyenes'],q:['L','punch','horog'],e:['R','punch','horog'],z:['L','punch','felütés'],c:['R','punch','felütés'],x:['L','punch','könyökütés'],v:['R','punch','könyökütés'],j:['L','kick','elülső'],l:['R','kick','elülső'],u:['L','kick','oldal'],o:['R','kick','oldal']};
 addEventListener('keydown',ev=>{const k=ev.key.toLowerCase();if(k===' ')ev.preventDefault();
   if(k==='p'||k==='escape'){if(mode==='play')pauseGame();else if(mode==='pause')resume();return}
   if(input!=='keys'||ev.repeat)return;keys.add(k);lastMotion=performance.now();
@@ -489,7 +505,7 @@ function drawMini(now){
   cx.font=`800 ${cf}px 'Alegreya Sans',sans-serif`;let cxp=x;
   for(const[l,on]of chips){const cw2=cx.measureText(l).width+cf;cx.fillStyle=on?'#f2c14e':'rgba(22,13,8,.75)';rr(cxp,y-cf*2,cw2,cf*1.6,cf*.8);cx.fillStyle=on?'#2a1708':'#fff7e6';cx.textAlign='center';cx.textBaseline='middle';cx.fillText(l,cxp+cw2/2,y-cf*1.2);cxp+=cw2+6}
 }
-function drawKeysHelp(){const fs=Math.round(Math.max(13,Math.min(17,H*.024))),lines=['A/D egyenes · Q/E horog · Z/C felütés','J/L rúgás · U/O oldalrúgás','S guggol · W ugrik · T térd · Szóköz blokk'];
+function drawKeysHelp(){const fs=Math.round(Math.max(13,Math.min(17,H*.024))),lines=['A/D egyenes · Q/E horog · Z/C felütés · X/V könyök','J/L rúgás · U/O oldalrúgás','S guggol · W ugrik · T térd · Szóköz blokk'];
   cx.fillStyle='rgba(22,13,8,.75)';rr(14,H-14-fs*4.6,fs*19,fs*4.6,10);lines.forEach((l,i)=>txt(l,24,H-14-fs*3.6+i*fs*1.4,fs,'#fff7e6','left'))}
 function drawGest(){
   const g=gest.hips>.3?{v:gest.hips/1.8,l:'Szünet…'}:gest.head>.3?{v:gest.head/(mode==='play'?2.2:1.8),l:mode==='play'?'Teleport a menübe…':mode==='end'?'Új kör…':'Folytatás…'}:null;
