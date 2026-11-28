@@ -46,7 +46,7 @@ details summary{cursor:pointer;font-size:19px;font-weight:800;color:var(--gold);
 
 <div class="overlay on" id="menu"><div class="card">
   <h1>Fitness Kalandor</h1>
-  <p>Ork Aréna – az első próbapálya. Puszta kézzel: ütés, rúgás, védekezés.</p>
+  <p>Ork Aréna – az első próbapálya. Puszta kézzel: ütés, rúgás, védekezés. <span class="small">(7. verzió – javított pajzsütés)</span></p>
   <p class="hero" id="heroLine"></p>
   <h3>1. Beállítások</h3>
   <div class="set">
@@ -79,7 +79,7 @@ details summary{cursor:pointer;font-size:19px;font-weight:800;color:var(--gold);
     <div><b>Páncélos ork:</b> csak felütés · <b>Pajzsos:</b> csak horog</div>
     <div><b>Hegyi troll:</b> csak rúgás – 1–4. szinten bármilyen, 5–9. szinten közép, 10. szinttől felső</div>
     <div><b>Pajzs fel:</b> a pajzsos kéz alkarja vízszintes, a könyökkel egy szintben</div>
-    <div><b>Pajzsütés:</b> pajzs fent + váll megemelése + előrelépés</div>
+    <div><b>Pajzsütés:</b> pajzs fent + kettő ezekből: váll megemelése, előrelépés, pajzs előretolása</div>
     <div><b>Kard:</b> vágás fentről, oldalvágás, szúrás, karkörzés (egyelőre a gyakorló módban)</div>
     <div><b>Kezek csípőn 2 mp:</b> szünet</div>
     <div><b>Két kéz a fej fölött 2 mp:</b> teleport a menübe / folytatás</div>
@@ -365,17 +365,22 @@ function checkPunch(h,w,sh,el,now,T,sm,hm,k){
   return type?{h,type,mag,om}:null;
 }
 
-const wpn={scale:[],ang:{xy:[],zy:[]},tShrug:-1e9,tStep:-1e9,shrugOn:false,cdS:0,cdB:0,cdC:0};
+const wpn={rh:[],sc:[],ang:{xy:[],zy:[]},tShrug:-1e9,tStep:-1e9,tPush:-1e9,cdS:0,cdB:0,cdC:0,diag:null};
 function weaponCheck(p,sm,T,sw,nose,now,k){
-  const sh=S.swordHand==='L'?'L':'R',sd=sh==='L'?'R':'L',I=h=>h==='L'?{s:11,e:13,w:15}:{s:12,e:14,w:16};
-  const A=I(sh),B=I(sd),sS=p[A.s],sW=p[A.w],dS=p[B.s],dE=p[B.e],dW=p[B.w];
-  const shieldUp=dE.v>.35&&dW.v>.35&&Math.abs(dW.y-dE.y)/T<.2&&dE.y>dS.y-.15*T&&dE.y<dS.y+.55*T&&dist(dW,dE)/T>.2;
+  const sh=S.swordHand==='L'?'L':'R',sd=sh==='L'?'R':'L',I=h=>h==='L'?{s:11,e:13,w:15,ear:7}:{s:12,e:14,w:16,ear:8};
+  const A=I(sh),B=I(sd),sS=p[A.s],sW=p[A.w],dS=p[B.s],dE=p[B.e],dW=p[B.w],ear=p[B.ear];
+  const shieldUp=dE.v>.3&&dW.v>.3&&Math.abs(dW.y-dE.y)/T<.25&&dE.y>dS.y-.3*T&&dE.y<dS.y+.7*T&&dist(dW,dE)/T>.15;
   setState('shield',shieldUp,now);
-  const tilt=(p[11].y-p[12].y)/T,bt=base.tilt||0,shrug=(sd==='L'?bt-tilt:tilt-bt)>.06*k;
-  if(shrug&&!wpn.shrugOn)wpn.tShrug=now;wpn.shrugOn=shrug;
-  wpn.scale.push({t:now,T,sw});while(wpn.scale.length>2&&now-wpn.scale[0].t>450)wpn.scale.shift();
-  const s0=wpn.scale[0];if(s0&&now-s0.t>200&&T/s0.T>1.06&&sw/s0.sw>1.03){wpn.tStep=now;wpn.scale=[{t:now,T,sw}]}
-  if((st.on.shield||now-st.last.shield<400)&&now-wpn.tShrug<700&&now-wpn.tStep<700&&now>wpn.cdB){wpn.cdB=now+900;wpn.tShrug=wpn.tStep=-1e9;practiceEvent(sd,'pajzsütés',now,'Pajzsütés')}
+  const gap=(dS.y-(ear.v>.3?ear.y:nose.y))/Math.max(.01,sw);
+  wpn.rh.push({t:now,v:gap});while(wpn.rh.length>2&&now-wpn.rh[0].t>1500)wpn.rh.shift();
+  const gmax=Math.max(...wpn.rh.map(x=>x.v)),shrugV=gmax>0?Math.max(0,1-gap/gmax)/(.15*k):0;
+  const size=T+sw;wpn.sc.push({t:now,v:size});while(wpn.sc.length>2&&now-wpn.sc[0].t>700)wpn.sc.shift();
+  const smin=Math.min(...wpn.sc.map(x=>x.v)),stepV=Math.max(0,size/smin-1)/(.045*k);
+  const sb=hist[sd],c=sb[sb.length-1],o=ago(sd,now,300),pushV=c&&o?Math.max(0,-(c.z-o.z)/T)/(.35*k):0;
+  if(shrugV>=1)wpn.tShrug=now;if(stepV>=1)wpn.tStep=now;if(pushV>=1)wpn.tPush=now;
+  wpn.diag={shrug:shrugV,step:stepV,push:pushV};
+  const rec=t=>now-t<800,cnt=[wpn.tShrug,wpn.tStep,wpn.tPush].filter(rec).length;
+  if((st.on.shield||now-st.last.shield<600)&&cnt>=2&&now>wpn.cdB){wpn.cdB=now+900;wpn.tShrug=wpn.tStep=wpn.tPush=-1e9;wpn.sc=[];practiceEvent(sd,'pajzsütés',now,'Pajzsütés')}
   if(sW.v>.35)swordCheck(sh,sW,sS,nose,now,T,sm,k);
 }
 function swordCheck(h,w,sh,nose,now,T,sm,k){
@@ -663,12 +668,20 @@ function drawPractice(now){
     const cf=Math.round(Math.max(14,vw/22));let px=vx;cx.font=`800 ${cf}px 'Alegreya Sans',sans-serif`;
     for(const[l,on]of[[S.weapon==='sword'?'Pajzs':'Blokk',S.weapon==='sword'?st.on.shield:st.on.block],['Guggolás',st.on.duck],['Ugrás',st.on.jump],['Térd fent',st.on.knee]]){const w2=cx.measureText(l).width+cf;cx.fillStyle=on?'#f2c14e':'rgba(255,255,255,.12)';rr(px,vy+vh+8,w2,cf*1.6,cf*.8);cx.fillStyle=on?'#2a1708':'#fff7e6';cx.textAlign='center';cx.textBaseline='middle';cx.fillText(l,px+w2/2,vy+vh+8+cf*.8);px+=w2+6}}
   if(input==='cam'&&camOn){const lf=Math.round(Math.max(13,Math.min(18,vw/28))),y0=vy+vh+lf*3.4,bw=vw;
+    if(S.weapon==='sword'){const d=wpn.diag;
+      txt(st.on.shield?'Pajzs: FENT':'Pajzs: lent (alkar vízszintesen, könyökkel egy szintben)',vx,y0,lf,st.on.shield?'#9fe07a':'#ffe6b0','left');
+      if(d)[['Vállemelés',d.shrug],['Előrelépés',d.step],['Pajzs előre',d.push]].forEach(([l,v],i)=>{const yy=y0+lf*1.5*(i+1);
+        txt(l,vx,yy,lf,'#fff7e6','left');const bx=vx+lf*6.5,bl=bw-lf*6.5;cx.fillStyle='rgba(255,255,255,.12)';rr(bx,yy-lf*.4,bl,lf*.8,lf*.4);
+        const f=Math.max(0,Math.min(1.5,v))/1.5;cx.fillStyle=v>=1?'#f2c14e':'#8fb3d9';if(f>0)rr(bx,yy-lf*.4,Math.max(lf*.8,bl*f),lf*.8,lf*.4);
+        cx.fillStyle='#fff7e6';cx.fillRect(bx+bl/1.5,yy-lf*.6,2,lf*1.2)});
+      txt('Pajzsütés: pajzs fent + kettő az aranyra váltó csíkokból',vx,y0+lf*6,Math.round(lf*.85),'#ffe6b0','left')}
+    else{
     const g=lastLG,thrK=base?base.kneeThr:.25,thrA=base?base.kickA:.3;
     txt(g&&g.ok?'Lábak: látszanak':'Lábak: NEM látszanak jól (fény, háttér, távolság)',vx,y0,lf,g&&g.ok?'#9fe07a':'#ff9b7a','left');
     if(g&&g.ok)[['Bal térd',g.L.kd/thrK],['Jobb térd',g.R.kd/thrK],['Bal lábfej',g.L.ad/thrA],['Jobb lábfej',g.R.ad/thrA]].forEach(([l,v],i)=>{const yy=y0+lf*1.5*(i+1);
       txt(l,vx,yy,lf,'#fff7e6','left');const bx=vx+lf*6,bl=bw-lf*6;cx.fillStyle='rgba(255,255,255,.12)';rr(bx,yy-lf*.4,bl,lf*.8,lf*.4);
       const f=Math.max(0,Math.min(1.5,v))/1.5;cx.fillStyle=v>=1?'#f2c14e':'#8fb3d9';if(f>0)rr(bx,yy-lf*.4,Math.max(lf*.8,bl*f),lf*.8,lf*.4);
-      cx.fillStyle='#fff7e6';cx.fillRect(bx+bl/1.5,yy-lf*.6,2,lf*1.2)})}
+      cx.fillStyle='#fff7e6';cx.fillRect(bx+bl/1.5,yy-lf*.6,2,lf*1.2)})}}
   const big=Math.round(Math.max(34,Math.min(aw*.11,ah*.13,96)));
   const k=G.moveKey,age=now-G.moveT,cxF=ax+aw/2;
   if(k){const pop=age<180?1.25-age/180*.25:1,fresh=age<2500;cx.globalAlpha=fresh?1:.45;
