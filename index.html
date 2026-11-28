@@ -46,7 +46,7 @@ details summary{cursor:pointer;font-size:19px;font-weight:800;color:var(--gold);
 
 <div class="overlay on" id="menu"><div class="card">
   <h1>Fitness Kalandor</h1>
-  <p>Ork Aréna – az első próbapálya. Puszta kézzel: ütés, rúgás, védekezés. <span class="small">(7. verzió – javított pajzsütés)</span></p>
+  <p>Ork Aréna – az első próbapálya. Puszta kézzel: ütés, rúgás, védekezés. <span class="small">(8. verzió – átküldés TV-re)</span></p>
   <p class="hero" id="heroLine"></p>
   <h3>1. Beállítások</h3>
   <div class="set">
@@ -60,7 +60,7 @@ details summary{cursor:pointer;font-size:19px;font-weight:800;color:var(--gold);
     <label>Kardos kéz <select id="sSword"><option value="R">Jobb</option><option value="L">Bal</option></select></label>
   </div>
   <h3>2. Indítás</h3>
-  <div class="row"><button id="bCam" style="font-size:26px;min-height:64px;padding:12px 40px">▶ START</button><button class="alt" id="bPrac" style="min-height:64px">Gyakorlás (kiírja, mit ismert fel)</button></div>
+  <div class="row"><button id="bCam" style="font-size:26px;min-height:64px;padding:12px 40px">▶ START</button><button class="alt" id="bPrac" style="min-height:64px">Gyakorlás (kiírja, mit ismert fel)</button><button class="alt" id="bCast" style="min-height:64px">📺 Átküldés TV-re</button></div>
   <p class="small">Tedd a tabletet kb. mellmagasságba (1 méter körül), ne alacsony székre, és állj egyenesen a kalibráláskor. A Start után a böngésző engedélyt kér a kamerához: nyomd meg az „Engedélyezés” gombot.</p>
   <p id="load"></p><p id="err"></p>
   <details open><summary>Mozdulatok</summary>
@@ -93,7 +93,23 @@ details summary{cursor:pointer;font-size:19px;font-weight:800;color:var(--gold);
 <div class="overlay" id="pause"><div class="card">
   <h2>Szünet</h2>
   <p>Két kéz a fej fölött 2 másodpercig: folytatás.</p>
-  <div class="row"><button id="bResume">Folytatás</button><button class="alt" id="bRecal">Új kalibrálás</button><button class="alt" id="bMenu">Menü</button></div>
+  <div class="row"><button id="bResume">Folytatás</button><button class="alt" id="bRecal">Új kalibrálás</button><button class="alt" id="bMenu">Menü</button><button class="alt" id="bCast2">📺 Átküldés TV-re</button></div>
+</div></div>
+
+<div class="overlay" id="cast"><div class="card">
+  <h2>Átküldés TV-re</h2>
+  <p>A böngésző nem engedi, hogy a játék maga indítsa el az átküldést, de így pár koppintás:</p>
+  <h3>Chromecast vagy Google TV</h3>
+  <p>1. Nyomd meg lent a <b>Google Home megnyitása</b> gombot. Ha még nincs telepítve, a Play Áruház nyílik meg.</p>
+  <p>2. A Google Home-ban koppints a TV-re, majd a <b>Képernyő átküldése</b> gombra.</p>
+  <p>3. Gyere vissza ide (a tableten), és nyomd meg a Startot.</p>
+  <div class="row"><a id="aHome" href="intent://#Intent;package=com.google.android.apps.chromecast.app;S.browser_fallback_url=https%3A%2F%2Fplay.google.com%2Fstore%2Fapps%2Fdetails%3Fid%3Dcom.google.android.apps.chromecast.app;end"><button tabindex="-1">Google Home megnyitása</button></a></div>
+  <h3>Samsung, LG, Philips és más okos TV-k</h3>
+  <p>Húzd le kétszer a tablet felső sávját (gyorsbeállítások), és keresd: <b>Smart View</b> (Samsung), <b>Képernyő átküldése</b>, <b>Screen Cast</b> vagy <b>Tükrözés</b>. Válaszd ki a TV-t. A TV és a tablet ugyanazon a Wi-Fi-n legyen.</p>
+  <h3>Kábellel</h3>
+  <p>USB-C–HDMI adapterrel a legkisebb a késés, ha a tableted támogatja a képkimenetet.</p>
+  <p class="small">Tipp: fordítsd fekvőbe a tabletet, és kapcsold be a teljes képernyőt, így kitölti a TV-t.</p>
+  <div class="row"><button class="alt" id="bCastBack">Vissza</button></div>
 </div></div>
 
 <div class="overlay" id="end"><div class="card">
@@ -734,7 +750,8 @@ function resize(){DPR=Math.min(2,window.devicePixelRatio||1);W=innerWidth;H=inne
 addEventListener('resize',resize);resize();
 
 /* ---------- menük ---------- */
-function showOverlay(id){for(const o of['menu','pause','end'])$(o).classList.toggle('on',o===id)}
+function showOverlay(id){for(const o of['menu','pause','end','cast'])$(o).classList.toggle('on',o===id)}
+let castFrom='menu';
 function pauseGame(){if(mode==='play'){mode='pause';showOverlay('pause')}}
 function resume(){if(mode==='pause'){mode='play';showOverlay(null)}}
 function toMenu(){mode='menu';G=null;heroLine();showOverlay('menu')}
@@ -747,6 +764,7 @@ async function startCam(after,b){ensureAudio();goFull();input='cam';const old=b.
   keepAwake();startCalib(after)}
 $('bCam').onclick=()=>startCam('new',$('bCam'));$('bPrac').onclick=()=>startCam('practice',$('bPrac'));
 $('bKeys').onclick=()=>{ensureAudio();goFull();input='keys';keepAwake();newGame()};
+$('bCast').onclick=()=>{castFrom='menu';showOverlay('cast')};$('bCast2').onclick=()=>{castFrom='pause';showOverlay('cast')};$('bCastBack').onclick=()=>showOverlay(castFrom);
 $('bResume').onclick=resume;$('bRecal').onclick=()=>{if(input==='cam'&&camOn)startCalib('resume');else resume()};
 $('bMenu').onclick=toMenu;$('bMenu2').onclick=toMenu;$('bAgain').onclick=()=>{ensureAudio();newGame()};
 let resetArm=0;$('bReset').onclick=()=>{const b=$('bReset');if(Date.now()-resetArm<4000){hero=freshHero();saveHero();heroLine();b.textContent='Törölve';resetArm=0}else{resetArm=Date.now();b.textContent='Biztos? Nyomd meg újra'}setTimeout(()=>{b.textContent='Haladás törlése'},4000)};
