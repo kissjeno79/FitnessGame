@@ -46,7 +46,7 @@ details summary{cursor:pointer;font-size:19px;font-weight:800;color:var(--gold);
 
 <div class="overlay on" id="menu"><div class="card">
   <h1>Fitness Kalandor</h1>
-  <p>Ork Aréna – az első próbapálya. Puszta kézzel: ütés, rúgás, védekezés. <span class="small">(8. verzió – átküldés TV-re)</span></p>
+  <p>Ork Aréna – az első próbapálya. Puszta kézzel: ütés, rúgás, védekezés. <span class="small">(9. verzió – hátrálás és oldalra hajlás)</span></p>
   <p class="hero" id="heroLine"></p>
   <h3>1. Beállítások</h3>
   <div class="set">
@@ -73,6 +73,7 @@ details summary{cursor:pointer;font-size:19px;font-weight:800;color:var(--gold);
     <div><b>Melyik kézzel:</b> amelyik oldalon az ork áll; középre bármelyikkel</div>
     <div><b>Kombó:</b> egyenes, egyenes, horog = dupla sebzés</div>
     <div><b>Guggolj:</b> a magas csapás elől</div>
+    <div><b>Hátrálj vagy hajolj oldalra:</b> kitérés a magas csapás és az ököl elől (a söprés elől ugorni kell)</div>
     <div><b>Ugorj:</b> a söprés elől (csendes módban térdemelés csípőig)</div>
     <div><b>Blokk:</b> két kéz az arc előtt, az ököl ellen</div>
     <div><b>Tökéletes védés:</b> az utolsó pillanatban, az ork megszédül</div>
@@ -207,9 +208,10 @@ function update(now,dt){
 }
 function strike(o,now){
   const a=o.atk,q=orkPos(o),hy=q.y-330*q.s;let ok,since;
-  if(a==='high'){ok=st.on.duck||now-st.last.duck<250;since=st.since.duck}
+  const ev=st.on.lean||now-st.last.lean<250||now-st.last.back<600,evSince=Math.max(st.on.lean||now-st.last.lean<250?st.since.lean:0,now-st.last.back<600?st.since.back:0);
+  if(a==='high'){ok=st.on.duck||now-st.last.duck<250;since=st.since.duck;if(!ok&&ev){ok=true;since=evSince}}
   else if(a==='low'){if(S.quiet){ok=st.on.knee||now-st.last.knee<400;since=st.since.knee}else{ok=st.on.jump||now-st.last.jump<450;since=st.since.jump}}
-  else{ok=st.on.block||now-st.last.block<200;since=st.since.block}
+  else{ok=st.on.block||now-st.last.block<200;since=st.since.block;if(!ok&&ev){ok=true;since=evSince}}
   if(ok){G.dodges++;if(now-since<500){G.perfects++;G.score+=50;addText('Tökéletes! +50',q.x,hy,'#ffe27a',40);SFX.perfect();return true}
     G.score+=20;addText('Kivédve! +20',q.x,hy,'#bfe9ff',34);SFX.whoosh();return false}
   let dmg=DIFF[S.diff].dmg*(o.type==='troll'?1.6:1);
@@ -273,7 +275,8 @@ function endGame(win){
 
 /* ---------- testfelismerés ---------- */
 let landmarker=null,camOn=false,lastVT=-1,pose=null,seenAt=0,bodyOK=false,feetOK=false,base=null,lastMotion=0,lastP=null;
-const st={on:{duck:false,jump:false,block:false,knee:false,shield:false},since:{duck:0,jump:0,block:0,knee:0,shield:0},last:{duck:-1e9,jump:-1e9,block:-1e9,knee:-1e9,shield:-1e9}};
+const st={on:{duck:false,jump:false,block:false,knee:false,shield:false,lean:false},since:{duck:0,jump:0,block:0,knee:0,shield:0,lean:0,back:0},last:{duck:-1e9,jump:-1e9,block:-1e9,knee:-1e9,shield:-1e9,lean:-1e9,back:-1e9}};
+const evade={sz:[],cd:0,leanSide:null};
 function setState(n,v,now){if(v&&!st.on[n]){st.since[n]=now;if(n!=='knee')practiceEvent(null,n,now)}st.on[n]=v;if(v)st.last[n]=now}
 const hist={L:[],R:[]},cd={L:0,R:0},kcd={L:0,R:0};
 const gest={hips:0,head:0,hipsOn:false,headOn:false,lock:false};
@@ -330,6 +333,13 @@ function analyze(now){
   setState('jump',jump,now);setState('duck',duck,now);
   const guard=w=>w.v>.4&&w.y<sm.y+.08*T&&w.y>nose.y-.5*T&&Math.abs(w.x-nose.x)<.8*sw;
   setState('block',guard(wL)&&guard(wR),now);
+  const lx=(sm.x-hm.x)/T,lean=!duck&&!jump&&Math.abs(lx)>.22*k;
+  if(lean&&!st.on.lean){evade.leanSide=lx<0?'balra':'jobbra'}
+  if(lean!==st.on.lean){if(lean){st.since.lean=now;st.on.lean=true;st.last.lean=now;practiceEvent(null,'lean',now,'Oldalra hajlás '+evade.leanSide,{side:lx<0?'L':'R'})}else st.on.lean=false}
+  if(lean)st.last.lean=now;
+  const bsz=T;evade.sz.push({t:now,v:bsz});while(evade.sz.length>2&&now-evade.sz[0].t>700)evade.sz.shift();
+  const bmax=Math.max(...evade.sz.map(x=>x.v));
+  if(!duck&&!jump&&bsz/bmax<1-.07*k&&now>evade.cd){evade.cd=now+900;st.since.back=now;st.last.back=now;evade.sz=[{t:now,v:bsz}];practiceEvent(null,'back',now,'Hátrálás')}
   const legOK=[25,26,27,28].every(i=>p[i].v>.2);
   const leg=h=>{const I=h==='L'?[25,27,23]:[26,28,24],O=h==='L'?[26,28]:[25,27];
     if(!legOK)return{ok:false,kd:0,ad:0,shin:1,hang:1,lat:0,hf:0};
@@ -381,7 +391,7 @@ function checkPunch(h,w,sh,el,now,T,sm,hm,k){
   return type?{h,type,mag,om}:null;
 }
 
-const wpn={rh:[],sc:[],ang:{xy:[],zy:[]},tShrug:-1e9,tStep:-1e9,tPush:-1e9,cdS:0,cdB:0,cdC:0,diag:null};
+const wpn={ua:[],rh:[],sc:[],ang:{xy:[],zy:[]},tShrug:-1e9,tStep:-1e9,tPush:-1e9,cdS:0,cdB:0,cdC:0,diag:null};
 function weaponCheck(p,sm,T,sw,nose,now,k){
   const sh=S.swordHand==='L'?'L':'R',sd=sh==='L'?'R':'L',I=h=>h==='L'?{s:11,e:13,w:15,ear:7}:{s:12,e:14,w:16,ear:8};
   const A=I(sh),B=I(sd),sS=p[A.s],sW=p[A.w],dS=p[B.s],dE=p[B.e],dW=p[B.w],ear=p[B.ear];
@@ -390,9 +400,12 @@ function weaponCheck(p,sm,T,sw,nose,now,k){
   const gap=(dS.y-(ear.v>.3?ear.y:nose.y))/Math.max(.01,sw);
   wpn.rh.push({t:now,v:gap});while(wpn.rh.length>2&&now-wpn.rh[0].t>1500)wpn.rh.shift();
   const gmax=Math.max(...wpn.rh.map(x=>x.v)),shrugV=gmax>0?Math.max(0,1-gap/gmax)/(.15*k):0;
-  const size=T+sw;wpn.sc.push({t:now,v:size});while(wpn.sc.length>2&&now-wpn.sc[0].t>700)wpn.sc.shift();
+  const size=T;wpn.sc.push({t:now,v:size});while(wpn.sc.length>2&&now-wpn.sc[0].t>700)wpn.sc.shift();
   const smin=Math.min(...wpn.sc.map(x=>x.v)),stepV=Math.max(0,size/smin-1)/(.045*k);
-  const sb=hist[sd],c=sb[sb.length-1],o=ago(sd,now,300),pushV=c&&o?Math.max(0,-(c.z-o.z)/T)/(.35*k):0;
+  const sb=hist[sd],c=sb[sb.length-1],o=ago(sd,now,300),pushZ=c&&o?Math.max(0,-(c.z-o.z)/T)/(.25*k):0;
+  const ua=dist(dS,dE)/T;wpn.ua.push({t:now,v:ua});while(wpn.ua.length>2&&now-wpn.ua[0].t>1000)wpn.ua.shift();
+  const uamax=Math.max(...wpn.ua.map(x=>x.v)),heldUp=st.on.shield&&now-st.since.shield>300;
+  const pushV=heldUp?Math.max(pushZ,Math.max(0,1-ua/uamax)/(.2*k)):0;
   if(shrugV>=1)wpn.tShrug=now;if(stepV>=1)wpn.tStep=now;if(pushV>=1)wpn.tPush=now;
   wpn.diag={shrug:shrugV,step:stepV,push:pushV};
   const rec=t=>now-t<800,cnt=[wpn.tShrug,wpn.tStep,wpn.tPush].filter(rec).length;
@@ -644,6 +657,8 @@ const FIGS={
  'jump':{lift:.35,knL:[-.2,-.42],knR:[.2,-.42],ftL:[-.24,-.12],ftR:[.24,-.12],hi:['hipL','knL','ftL','hipR','knR','ftR'],arrow:'up'},
  'block':{elL:[-.2,-1.12],hL:[-.07,-1.52],elR:[.2,-1.12],hR:[.07,-1.52],hi:['shL','elL','hL','shR','elR','hR']},
  'shield':{elL:[-.44,-1.12],hL:[-.04,-1.14],hi:ARM,shieldDisc:true},
+ 'lean':{head:[-.34,-1.56],neck:[-.25,-1.32],shL:[-.48,-1.2],shR:[-.02,-1.32],elL:[-.58,-.95],hL:[-.38,-1.22],elR:[.1,-1.05],hR:[-.1,-1.32],hi:['neck','shL','shR','head'],arrow:'side'},
+ 'back':{hi:['hipL','knL','ftL','hipR','knR','ftR'],arrow:'back'},
  'pajzsütés':{shL:[-.24,-1.42],elL:[-.44,-1.2],hL:[-.04,-1.22],hi:ARM,shieldDisc:true,star:'hL'},
  'vágás fentről':{elL:[-.42,-1.08],hL:[-.46,-.84],hi:ARM,sword:[-.12,.55]},
  'oldalvágás':{elL:[-.5,-1.22],hL:[-.8,-1.2],hi:ARM,sword:[-.6,-.04],arc:true},
@@ -670,7 +685,8 @@ function drawFigure(key,x,y,size,col){
   if(f.circle){const c=P('shL');cx.strokeStyle='rgba(242,193,78,.75)';cx.lineWidth=size*.025;cx.setLineDash([size*.04,size*.04]);cx.beginPath();cx.arc(c[0],c[1],size*.34,0,Math.PI*1.7);cx.stroke();cx.setLineDash([])}
   if(f.star){const q=P(f.star);cx.fillStyle='#ffe27a';star(q[0],q[1],size*.11)}
   if(f.arc){const a=P('elL'),b=P('hL');cx.strokeStyle='rgba(242,193,78,.7)';cx.lineWidth=size*.025;cx.setLineDash([size*.04,size*.04]);cx.beginPath();cx.moveTo(a[0],a[1]-size*.12);cx.quadraticCurveTo((a[0]+b[0])/2,a[1]-size*.3,b[0],b[1]-size*.12);cx.stroke();cx.setLineDash([])}
-  if(f.arrow){const ax=x+size*.5,ay=y-size*.55,r=size*.16;cx.save();cx.translate(ax,ay);if(f.arrow==='down')cx.rotate(Math.PI);icon('low',0,0,r);cx.restore()}
+  if(f.arrow==='back'){txt('HÁTRA',x+size*.55,y-size*.5,Math.round(size*.12),'#fff7e6');cx.save();cx.translate(x+size*.55,y-size*.3);cx.rotate(Math.PI);icon('low',0,0,size*.12);cx.restore()}
+  else if(f.arrow){const ax=x+(f.arrow==='side'?-size*.55*mir:size*.5),ay=y-size*.55,r=size*.16;cx.save();cx.translate(ax,ay);if(f.arrow==='down')cx.rotate(Math.PI);if(f.arrow==='side')cx.rotate(-Math.PI/2*mir);icon('low',0,0,r);cx.restore()}
 }
 function drawPractice(now){
   cx.fillStyle='rgba(12,8,5,.86)';cx.fillRect(0,0,W,H);
