@@ -37,6 +37,8 @@ details summary{cursor:pointer;font-weight:800;color:var(--gold);margin-top:10px
 .stat span{display:block;font-size:14px;opacity:.75}.stat strong{font-size:22px;color:var(--gold)}
 ul{margin:6px 0 6px 20px;padding:0;font-size:18px}
 a{color:var(--gold)}
+#tesztBar{position:fixed;left:0;right:0;bottom:14px;display:none;justify-content:center;gap:10px;flex-wrap:wrap}
+#tesztBar.on{display:flex}
 </style>
 </head>
 <body>
@@ -54,15 +56,19 @@ a{color:var(--gold)}
     <label><input type="checkbox" id="sSound"> Hang</label>
     <label><input type="checkbox" id="sModel"> Pontosabb felismerés (lassabb gépen)</label>
     <label><input type="checkbox" id="sFull"> Teljes képernyő indításkor</label>
+    <label>Kamera <select id="sCam" style="font:700 16px 'Alegreya Sans';padding:4px 8px;border-radius:8px"><option value="user">Elülső (szelfi)</option><option value="environment">Hátsó (jobb kép, a kijelző a fal felé néz)</option></select></label>
     <label>Érzékenység <input type="range" id="sSens" min="0.6" max="1.5" step="0.05"></label>
   </div>
   <h3>2. Indítás</h3>
   <div class="row">
     <button id="bCam">Kamerával játszom</button>
+    <button class="alt" id="bTest">Mozgásteszt (kamerával)</button>
     <button class="alt" id="bKeys">Billentyűs teszt</button>
   </div>
+  <p class="small">Először érdemes a <b>Mozgásteszttel</b> kezdeni: ott élőben látod, mit érzékel a kamera, játék nélkül.</p>
   <p id="load"></p><p id="err"></p>
-  <p class="small">A tabletet vagy telefont tedd derékmagasságba, és állj 2–3 méterre úgy, hogy előtted, mögötted és két oldalt is legyen egy lépésnyi hely. Az elején 6 rövid lépésben kalibrálunk.</p>
+  <p class="small"><b>Legjobb elhelyezés:</b> derékmagasságban (szék, polc, tévéállvány), egyenesen, ne döntve. Este kapcsolj fel minden lámpát, és ne álljon fény a hátad mögött. Hátsó kamerával a képet a tévén nézd.</p>
+  <p class="small">Állj 2–3 méterre úgy, hogy előtted, mögötted és két oldalt is legyen egy lépésnyi hely. Az elején 6 rövid lépésben kalibrálunk: ilyenkor lépj nagyokat, mert ebből méri ki a játék, mekkora egy lépésed.</p>
   <details><summary>Mozdulatok</summary>
   <div class="moves">
     <div><b>Helyben járás:</b> haladsz előre</div>
@@ -74,9 +80,10 @@ a{color:var(--gold)}
     <div><b>Guggolás:</b> alacsony ág alatt, magas csapás elől</div>
     <div><b>Lehajlás:</b> gyógyfű, tárgy felvétele, láda</div>
     <div><b>Ütés:</b> ha az ork előtted, elérhető közelségben van</div>
+    <div><b>Pajzsütés:</b> emeld meg a vállad, tartsd vízszintesen azt a kart, és lépj előre</div>
     <div><b>Két kéz a fej fölött 2 mp:</b> szünet / folytatás / indulás</div>
   </div>
-  <p class="small">Billentyűs teszt: Szóköz (tartsd) = helyben járás, Szóköz + Shift = futás, ↑ ↓ = lépés előre / hátra, ← → = lépés oldalra, J = ugrás, S (tartsd) = guggolás, B (tartsd) = lehajlás, H (tartsd) = két kéz fel, A / D = ütés bal / jobb kézzel.</p>
+  <p class="small">Billentyűs teszt: Szóköz (tartsd) = helyben járás, Szóköz + Shift = futás, ↑ ↓ = lépés előre / hátra, ← → = lépés oldalra, J = ugrás, S (tartsd) = guggolás, B (tartsd) = lehajlás, H (tartsd) = két kéz fel, A / D = ütés bal / jobb kézzel, Q / E = pajzsütés bal / jobb (Shift-tel gyenge).</p>
   </details>
   <p class="small">A kamerakép nem hagyja el az eszközt. <a href="index.html">Vissza az arénához</a> · <span id="ver"></span></p>
 </div></div>
@@ -111,12 +118,14 @@ a{color:var(--gold)}
   <div class="row"><button id="bEndAgain">Újra</button><button class="alt" id="bEndMenu">Menü</button></div>
 </div></div>
 
+<div id="tesztBar"><button class="alt" id="tRecal">Újrakalibrálás</button><button id="tPlay">Indulás a pályára</button><button class="alt" id="tMenu">Menü</button></div>
+
 <!-- A verziószám miatt a böngésző mindig a legújabb darabokat tölti be. -->
-<script src="js/mozgas.js?v=16"></script>
-<script src="js/rajz.js?v=16"></script>
-<script src="js/hos.js?v=16"></script>
-<script src="adatok/kuldetesek.js?v=16"></script>
-<script src="palyak/zoldhalom.js?v=16"></script>
-<script src="js/koborlas.js?v=16"></script>
+<script src="js/mozgas.js?v=18"></script>
+<script src="js/rajz.js?v=18"></script>
+<script src="js/hos.js?v=18"></script>
+<script src="adatok/kuldetesek.js?v=18"></script>
+<script src="palyak/zoldhalom.js?v=18"></script>
+<script src="js/koborlas.js?v=18"></script>
 </body>
 </html>

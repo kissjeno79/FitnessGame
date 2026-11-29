@@ -6,7 +6,7 @@ window.FK = window.FK || {};
 (function () {
   const $ = id => document.getElementById(id);
   const M = FK.M, R = FK.R;
-  const VERZIO = '16. verzió – kóborlás-próba';
+  const VERZIO = '18. verzió – kameraválasztás, remegésszűrő, pajzsütés-teszt';
   const D = 1.2;                  // egy valódi lépés előre/hátra ennyi méter a játékban
   const OKOL = 1.4;               // ökölharc hatótáv (m)
   const SAVNEV = { '-1': 'bal', '0': 'középső', '1': 'jobb' };
@@ -15,9 +15,9 @@ window.FK = window.FK || {};
 
   /* ---------- beállítások ---------- */
   const SKEY = 'fitnessKalandor.kaland.beall';
-  const S = Object.assign({ quiet: false, sound: true, full: true, model: false, sens: 1 }, (() => { try { return JSON.parse(localStorage.getItem(SKEY)) || {}; } catch (e) { return {}; } })());
+  const S = Object.assign({ quiet: false, sound: true, full: true, model: false, sens: 1, cam: 'user' }, (() => { try { return JSON.parse(localStorage.getItem(SKEY)) || {}; } catch (e) { return {}; } })());
   const saveS = () => { try { localStorage.setItem(SKEY, JSON.stringify(S)); } catch (e) { } };
-  function applyS() { M.quiet = S.quiet; M.sens = S.sens; M.model = S.model ? 'full' : 'lite'; }
+  function applyS() { M.quiet = S.quiet; M.sens = S.sens; M.model = S.model ? 'full' : 'lite'; M.camFacing = S.cam; }
 
   /* ---------- hang ---------- */
   let AC = null;
@@ -85,6 +85,10 @@ window.FK = window.FK || {};
   function fx(txt, col, big) { G.fx.push({ txt, col: col || '#fff7e6', t: 0, big }); if (G.fx.length > 4) G.fx.shift(); }
 
   /* ---------- mozgásesemények ---------- */
+  const villan = { ugras: 0, L: 0, R: 0, pajzs: 0, pajzsTxt: '' };
+  M.on('shield', d => { villan.pajzs = performance.now(); villan.pajzsTxt = (d.hand === 'L' ? 'BAL' : 'JOBB') + (d.eros ? ' · ERŐS' : ' · gyenge (a kar nem vízszintes)'); tone(d.eros ? 260 : 200, .15, 'square', .1, 120); });
+  M.on('jump', () => { villan.ugras = performance.now(); });
+  M.on('punch', d => { villan[d.hand] = performance.now(); });
   M.on('jump', now => {
     if (mode !== 'play' || !G) return;
     G.lastJump = now; G.stats.ugras++; G.ugrasAnim = .001; SND.ugras();
@@ -441,28 +445,75 @@ window.FK = window.FK || {};
     cx.font = `700 ${Math.round(16 * u)}px Alegreya Sans, system-ui`; cx.fillText(M.st.body ? (M.msg || '') : 'Állj a kamera elé, 2–3 méterre, hogy tetőtől talpig láthassalak', tx, gy + gs + 58 * u, port ? W * .9 : W * .45);
   }
 
+  /* ---------- mozgásteszt ---------- */
+  function tesztRajz(now) {
+    cx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    menuHatter(0);
+    cx.fillStyle = 'rgba(15,9,5,.72)'; cx.fillRect(0, 0, W, H);
+    const port = W < H, u = Math.max(port ? .8 : .7, Math.min(1.25, Math.min(W, H) / 640)), s = M.st;
+    const cw = port ? W * .9 : Math.min(W * .45, 520), ch = cw * .75;
+    const px = port ? (W - cw) / 2 : 24, py = port ? 16 : (H - ch) / 2 - 30;
+    M.drawPreview(cx, px, py, cw, ch);
+    const lx = port ? 20 : px + cw + 30, ly = port ? py + ch + 24 : 40;
+    cx.textAlign = 'left'; cx.fillStyle = '#f2c14e'; cx.font = `800 ${Math.round(20 * u)}px Cinzel, serif`; cx.fillText('Mozgásteszt', lx, ly + 10);
+    const gs = 100 * u;
+    R.racs(cx, lx + 6, ly + 52, gs, s.depth, s.lane, null);
+    cx.fillStyle = '#fff7e6'; cx.font = `600 ${Math.round(12 * u)}px system-ui`; cx.textAlign = 'center'; cx.fillText('kamera ↑', lx + 6 + gs / 2, ly + 40);
+    const fl = t => now - t < 900;
+    const sor = [
+      ['Haladás', { all: 'áll', jar: 'SÉTA', fut: 'FUTÁS' }[s.move] + ` · ${s.cad.toFixed(1)}/mp · ${M.steps || 0} lépés`, s.move !== 'all'],
+      ['Ugrás', fl(villan.ugras) ? 'UGRÁS!' : '–', fl(villan.ugras)],
+      ['Guggolás', s.duck ? 'GUGGOLSZ' : '–', s.duck],
+      ['Lehajlás', s.bend ? (s.reach ? 'LEHAJOLSZ, kéz lent' : 'LEHAJOLSZ') : '–', s.bend],
+      ['Ütés', (fl(villan.L) ? 'BAL ' : '') + (fl(villan.R) ? 'JOBB' : '') || '–', fl(villan.L) || fl(villan.R)],
+      ['Vállemelés', s.vallL || s.vallR ? (s.vallL ? 'BAL ' : '') + (s.vallR ? 'JOBB' : '') : '–', s.vallL || s.vallR],
+      ['Pajzsütés', fl(villan.pajzs) ? villan.pajzsTxt : '–', fl(villan.pajzs)],
+      ['Két kéz fent', s.up ? 'IGEN' : '–', s.up],
+      ['Kezek csípőn', s.hips ? 'IGEN' : '–', s.hips]];
+    const tx = lx + gs + 30 * u, fs = Math.round(16 * u);
+    sor.forEach(([n, v, on], i) => {
+      const y = ly + 66 + i * 26 * u;
+      cx.textAlign = 'left'; cx.font = `700 ${fs}px Alegreya Sans, system-ui`;
+      cx.fillStyle = 'rgba(255,247,230,.7)'; cx.fillText(n, port ? lx + gs + 16 : tx, y);
+      cx.fillStyle = on ? '#7CFC9A' : '#fff7e6'; cx.font = `800 ${fs}px Alegreya Sans, system-ui`;
+      cx.fillText(v, (port ? lx + gs + 16 : tx) + (port ? 112 : 115) * u, y, port ? W - lx - gs - 16 - 112 * u - 8 : W - tx - 125 * u);
+    });
+    const r = M.raw || {}, f2 = v => v == null ? '–' : v.toFixed(2);
+    cx.fillStyle = 'rgba(255,247,230,.65)'; cx.font = `600 ${Math.round(13 * u)}px system-ui`; cx.textAlign = 'left';
+    const ry = ly + 66 + sor.length * 26 * u + 14;
+    cx.fillText(`oldal ${f2(r.lat)}  (határ ${f2(r.tL)} / ${f2(r.tR)})`, lx, ry);
+    cx.fillText(`előre-hátra ${f2(r.dz)}  (határ ${f2(r.tB)} / ${f2(r.tF)}, mérés: ${M.melysegMod || '–'})   térd ${f2(r.kd)}`, lx, ry + 20 * u);
+    cx.fillText(`${M.camInfo || 'billentyűk'} · ${M.input === 'cam' ? (M.fps || 0) + ' kép/mp' : ''}${(M.fps || 99) < 15 && M.input === 'cam' ? ' – kevés, a gyors mozdulatok elveszhetnek' : ''}`, lx, ry + 40 * u);
+    if (M.kameraFigy) { cx.fillStyle = '#ffb36b'; cx.fillText('Figyelem: ' + M.kameraFigy, lx, ry + 60 * u); cx.fillStyle = 'rgba(255,247,230,.65)'; }
+    cx.fillText(`${M.camInfo || 'billentyűk'} · ${M.input === 'cam' ? (M.fps || 0) + ' kép/mp' : ''}${(M.fps || 99) < 15 && M.input === 'cam' ? ' – kevés, a gyors mozdulatok elveszhetnek' : ''}`, lx, ry + 40 * u);
+    if (M.kameraFigy) { cx.fillStyle = '#ffb36b'; cx.fillText('Figyelem: ' + M.kameraFigy, lx, ry + 60 * u); cx.fillStyle = 'rgba(255,247,230,.65)'; }
+    if (!s.body && M.input === 'cam') { cx.fillStyle = '#ff8a65'; cx.font = `800 ${fs}px system-ui`; cx.fillText('Nem látlak teljesen – állj 2–3 méterre', lx, ry + 86 * u); }
+    else if (M.input === 'cam' && !s.feet) { cx.fillStyle = '#ffb36b'; cx.font = `800 ${fs}px system-ui`; cx.fillText('A lábad nem látszik – a járás és az ugrás így bizonytalan', lx, ry + 86 * u); }
+  }
+
   /* ---------- képernyők ---------- */
-  function show(id) { for (const o of document.querySelectorAll('.overlay')) o.classList.toggle('on', o.id === id); }
+  function show(id) { for (const o of document.querySelectorAll('.overlay,#tesztBar')) o.classList.toggle('on', o.id === id); }
   function heroLine() {
     const h = FK.Hos.get();
     $('heroLine').textContent = `${h.nev} · ${h.szint}. szint (${h.li.into}/${h.li.need} XP) · ${h.hos.gold} arany · Életerő ${h.elet}`;
     const k = FK.Hos.kaland();
     $('questDone').textContent = k.kesz && k.kesz.ut_a_malomhoz ? '✓ Az „Út a malomhoz” küldetést már teljesítetted – újra is játszhatod.' : '';
   }
-  async function indit(input) {
-    ensureAudio(); applyS();
+  async function indit(input, teszt) {
+    ensureAudio(); applyS(); tesztMod = !!teszt;
     if (S.full && document.documentElement.requestFullscreen && !document.fullscreenElement) { try { await document.documentElement.requestFullscreen(); } catch (e) { } }
-    if (input === 'keys') { M.useKeys(); intro(); return; }
+    if (input === 'keys') { M.useKeys(); if (tesztMod) { mode = 'teszt'; show('tesztBar'); } else intro(); return; }
     $('err').textContent = '';
-    try { if (!M.camOn) await M.start($('cam'), m => $('load').textContent = m); }
+    try { if (!M.camOn || M.camStarted !== S.cam) { await M.start($('cam'), m => $('load').textContent = m); M.camStarted = S.cam; } }
     catch (e) { $('load').textContent = ''; $('err').textContent = e.message; return; }
     mode = 'calib'; show(''); M.startCalib();
   }
   M.on('calStep', () => tone(880, .12, 'triangle', .1));
-  let recal = false;
+  let recal = false, tesztMod = false;
   M.on('calibDone', () => {
     tone(660, .15, 'triangle', .1); setTimeout(() => tone(990, .2, 'triangle', .1), 120);
-    if (recal && G) { recal = false; pause(); } else intro();
+    if (tesztMod) { mode = 'teszt'; show('tesztBar'); }
+    else if (recal && G) { recal = false; pause(); } else intro();
   });
   function intro() {
     G = epit('zoldhalom');
@@ -510,7 +561,7 @@ window.FK = window.FK || {};
     const dt = Math.min(.05, (now - last) / 1000 || 0); last = now;
     if (mode !== 'menu') M.update(now);
     if (mode === 'play' && G) frissit(dt, now);
-    if (mode === 'calib') kalibRajz(now); else rajzol(now);
+    if (mode === 'calib') kalibRajz(now); else if (mode === 'teszt') tesztRajz(now); else rajzol(now);
     requestAnimationFrame(loop);
   }
 
@@ -522,9 +573,14 @@ window.FK = window.FK || {};
     $('sSound').onchange = e => { S.sound = e.target.checked; saveS(); };
     $('sFull').onchange = e => { S.full = e.target.checked; saveS(); };
     $('sModel').onchange = e => { S.model = e.target.checked; saveS(); };
+    $('sCam').value = S.cam; $('sCam').onchange = e => { S.cam = e.target.value; saveS(); applyS(); };
     $('sSens').oninput = e => { S.sens = parseFloat(e.target.value); saveS(); applyS(); };
     $('bCam').onclick = () => indit('cam');
     $('bKeys').onclick = () => indit('keys');
+    $('bTest').onclick = () => indit('cam', true);
+    $('tRecal').onclick = () => { if (M.input === 'cam') { mode = 'calib'; show(''); M.startCalib(); } };
+    $('tPlay').onclick = () => { tesztMod = false; intro(); };
+    $('tMenu').onclick = () => { tesztMod = false; mode = 'menu'; G = null; show('menu'); heroLine(); };
     $('bGo').onclick = startPlay;
     $('bResume').onclick = resume;
     $('bRecal').onclick = () => { if (M.input === 'cam') { recal = true; mode = 'calib'; show(''); M.startCalib(); } else resume(); };
@@ -534,5 +590,5 @@ window.FK = window.FK || {};
   }
   resize(); initUI(); show('menu');
   requestAnimationFrame(t => { last = t; loop(t); });
-  FK.debug = { get G() { return G; }, get mode() { return mode; }, kalib: () => { mode = 'calib'; show(''); M.startCalib(); } };
+  FK.debug = { get G() { return G; }, get mode() { return mode; }, kalib: () => { mode = 'calib'; show(''); M.startCalib(); }, teszt: () => { M.useKeys(); tesztMod = true; mode = 'teszt'; show('tesztBar'); } };
 })();
