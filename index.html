@@ -54,8 +54,8 @@ details summary{cursor:pointer;font-size:19px;font-weight:800;color:var(--gold);
 
 <div class="overlay on" id="menu"><div class="card">
   <h1>Fitness Kalandor</h1>
-  <p>Ork Aréna – puszta kézzel: ütés, rúgás, kitérés, védekezés. <span class="small">(14. verzió – saját fiók e-maillel és jelszóval)</span></p>
-  <div class="row" id="acctIn" style="display:none"><span class="hero" id="acctName"></span><button class="alt" id="bLogout">Kijelentkezés</button><span class="small" id="cloudMsg"></span></div>
+  <p>Ork Aréna – puszta kézzel: ütés, rúgás, kitérés, védekezés. <span class="small">(15. verzió – fiók: névmódosítás és törlés)</span></p>
+  <div class="row" id="acctIn" style="display:none"><span class="hero" id="acctName"></span><button class="alt" id="bAcct">Fiókom</button><button class="alt" id="bLogout">Kijelentkezés</button><span class="small" id="cloudMsg"></span></div>
   <div id="acctOut">
     <div class="row"><button id="bLogin">Belépés / Regisztráció</button><span class="small">Fiókkal bárhonnan folytathatod a játékot.</span></div>
     <div class="row"><label>Vendégként: <select id="sProf"></select></label><button class="alt" id="bNewProf">+ Új vendég</button><button class="alt" id="bDelProf">Törlés</button></div>
@@ -143,6 +143,13 @@ details summary{cursor:pointer;font-size:19px;font-weight:800;color:var(--gold);
     <div class="row"><button id="aGo" type="submit">Belépés</button><button class="alt" type="button" id="aBack">Vissza</button></div>
   </form>
   <p id="aMsg"></p>
+  <div id="delBox" style="display:none;border-top:1px solid #6b4a2b;margin-top:14px;padding-top:6px">
+    <h3>Fiók törlése</h3>
+    <p class="small">Véglegesen törli a fiókodat és minden mentett haladásodat. Ezt nem lehet visszacsinálni.</p>
+    <form id="delForm" class="aform"><label>Jelszó a megerősítéshez <input id="dPw" type="password" class="inp" autocomplete="current-password"></label>
+      <div class="row"><button type="submit" id="dGo" style="background:#b3261e;border-color:#b3261e;color:#fff">Fiók végleges törlése</button></div></form>
+    <p id="dMsg"></p>
+  </div>
 </div></div>
 
 <div class="overlay" id="end"><div class="card">
@@ -983,14 +990,30 @@ $('sModel').onchange=e=>{S.model=e.target.checked?'full':'lite';saveS();if(camOn
 /* fiók felület */
 let authMode='in';
 function renderAccount(){const on=!!AUTH;$('acctIn').style.display=on?'':'none';$('acctOut').style.display=on?'none':'';if(on)$('acctName').textContent='Bejelentkezve: '+AUTH.username+' ('+AUTH.user.email+')'}
-function openAuth(m,msg){authMode=m;const T={in:'Belépés',up:'Regisztráció',fg:'Elfelejtett jelszó',newpw:'Új jelszó'};$('authTitle').textContent=T[m];
-  const show=(id,v)=>{$(id).style.display=v?'':'none'};show('lUser',m==='up');show('lEmail',m!=='newpw');show('lPw',m!=='fg');show('lPw2',m==='up'||m==='newpw');show('authTabs',m!=='newpw');
-  $('aPw').autocomplete=m==='in'?'current-password':'new-password';$('aGo').textContent={in:'Belépés',up:'Fiók létrehozása',fg:'Új jelszó kérése e-mailben',newpw:'Jelszó mentése'}[m];
+function openAuth(m,msg){authMode=m;const T={in:'Belépés',up:'Regisztráció',fg:'Elfelejtett jelszó',newpw:'Új jelszó',acct:'Fiókom'};$('authTitle').textContent=T[m];
+  $('delBox').style.display=m==='acct'?'':'none';$('dMsg').textContent='';$('dPw').value='';if(m==='acct'&&AUTH)$('aUser').value=AUTH.username;
+  const show=(id,v)=>{$(id).style.display=v?'':'none'};show('lUser',m==='up'||m==='acct');show('lEmail',m!=='newpw'&&m!=='acct');show('lPw',m!=='fg'&&m!=='acct');show('lPw2',m==='up'||m==='newpw');show('authTabs',m!=='newpw'&&m!=='acct');
+  $('aPw').autocomplete=m==='in'?'current-password':'new-password';$('aGo').textContent={in:'Belépés',up:'Fiók létrehozása',fg:'Új jelszó kérése e-mailben',newpw:'Jelszó mentése',acct:'Név mentése'}[m];
   for(const[t,k]of[['tabIn','in'],['tabUp','up'],['tabFg','fg']])$(t).classList.toggle('alt',k!==m);
   $('aMsg').textContent=msg||'';showOverlay('auth')}
 $('bLogin').onclick=()=>openAuth('in');$('tabIn').onclick=()=>openAuth('in');$('tabUp').onclick=()=>openAuth('up');$('tabFg').onclick=()=>openAuth('fg');
-$('aBack').onclick=()=>showOverlay('menu');$('bLogout').onclick=()=>signOut();
+$('aBack').onclick=()=>showOverlay('menu');$('bLogout').onclick=()=>signOut();$('bAcct').onclick=()=>openAuth('acct');
+$('delForm').onsubmit=async e=>{e.preventDefault();const msg=$('dMsg'),go=$('dGo'),pw=$('dPw').value;if(!AUTH)return;if(pw.length<6){msg.textContent='Add meg a jelszavad.';return}
+  if(go.dataset.armed!=='1'){go.dataset.armed='1';go.textContent='Biztosan? Kattints újra a végleges törléshez';setTimeout(()=>{go.dataset.armed='';go.textContent='Fiók végleges törlése'},5000);return}
+  go.disabled=true;msg.textContent='Törlés…';
+  try{const v=await api('/auth/v1/token?grant_type=password',{method:'POST',headers:hdr(),body:JSON.stringify({email:AUTH.user.email,password:pw})});
+    if(!v.ok||!v.j||!v.j.access_token){msg.textContent='Hibás jelszó.';return}
+    const r=await api('/rest/v1/rpc/delete_my_account',{method:'POST',headers:hdr(v.j.access_token),body:'{}'});
+    if(!r.ok){msg.textContent=r.status===404?'A törlés még nincs beállítva a Supabase-ben (hiányzik a delete_my_account függvény).':errOf(r);return}
+    const uid=AUTH.user.id;try{localStorage.removeItem('fitnessKalandor.acct.'+uid)}catch(err){}
+    AUTH=null;saveAuth();hero=PR.list[PR.cur];selStage=null;renderAccount();heroLine();renderStages();showOverlay('menu');setCloud('');
+    $('heroLine').textContent='A fiókod törölve. '+$('heroLine').textContent}
+  finally{go.disabled=false;go.dataset.armed='';go.textContent='Fiók végleges törlése'}};
 $('authForm').onsubmit=async e=>{e.preventDefault();const m=authMode,u=$('aUser').value.trim().slice(0,24),em=$('aEmail').value.trim(),pw=$('aPw').value,pw2=$('aPw2').value,msg=$('aMsg'),go=$('aGo');
+  if(m==='acct'){if(u.length<2){msg.textContent='A felhasználónév legalább 2 karakter legyen.';return}
+    go.disabled=true;msg.textContent='Egy pillanat…';try{const t=await token();if(!t){msg.textContent='Lépj be újra.';return}
+      const r1=await api('/auth/v1/user',{method:'PUT',headers:hdr(t),body:JSON.stringify({data:{username:u}})});
+      if(!r1.ok){msg.textContent=errOf(r1);return}AUTH.username=u;saveAuth();await cloudSave();renderAccount();msg.textContent='Felhasználónév mentve: '+u+' ✓'}finally{go.disabled=false}return}
   if(m!=='newpw'&&!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)){msg.textContent='Adj meg egy érvényes e-mail címet.';return}
   if(m==='up'&&u.length<2){msg.textContent='A felhasználónév legalább 2 karakter legyen.';return}
   if(m!=='fg'&&pw.length<6){msg.textContent='A jelszó legalább 6 karakter legyen.';return}
