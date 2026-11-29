@@ -37,6 +37,12 @@ input[type=checkbox]{width:24px;height:24px}
 .small{font-size:15px;opacity:.8}
 #err{color:#ff9b7a;font-weight:700}
 #load{color:#ffe6b0;font-weight:700}
+  .inp{font-size:17px;min-height:44px;padding:6px 10px;border-radius:8px;border:1px solid #7a5530;background:#fff7e6;color:#2a1708;min-width:0;flex:1}
+  .stages{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin:8px 0}
+  .stg{text-align:left;background:rgba(255,255,255,.06);color:var(--ink);border:2px solid #6b4a2b;font-size:18px;padding:10px 14px;min-height:72px;border-radius:12px;font-weight:800}
+  .stg small{display:block;font-weight:500;font-size:15px;opacity:.85}.stg.done{border-color:#6fc24a}.stg.sel{border-color:var(--gold);background:rgba(242,193,78,.18)}
+  .stg.locked{opacity:.45;cursor:not-allowed}
+  .sql{background:#120c08;border:1px solid #6b4a2b;border-radius:8px;padding:10px;font-size:13px;overflow-x:auto;white-space:pre}
 details summary{cursor:pointer;font-size:19px;font-weight:800;color:var(--gold);min-height:40px;display:flex;align-items:center}
 </style>
 </head>
@@ -46,7 +52,9 @@ details summary{cursor:pointer;font-size:19px;font-weight:800;color:var(--gold);
 
 <div class="overlay on" id="menu"><div class="card">
   <h1>Fitness Kalandor</h1>
-  <p>Ork Aréna – az első próbapálya. Puszta kézzel: ütés, rúgás, védekezés. <span class="small">(9. verzió – hátrálás és oldalra hajlás)</span></p>
+  <p>Ork Aréna – puszta kézzel: ütés, rúgás, kitérés, védekezés. <span class="small">(13. verzió – felhőmentés beállítva)</span></p>
+  <div class="row"><label>Ki játszik? <select id="sProf"></select></label><button class="alt" id="bNewProf">+ Új játékos</button><button class="alt" id="bDelProf">Törlés</button></div>
+  <div class="row" id="newProfRow" style="display:none"><input id="iProf" maxlength="24" placeholder="Játékos neve" class="inp"><button id="bProfOk">Hozzáadás</button><button class="alt" id="bProfCancel">Mégse</button></div>
   <p class="hero" id="heroLine"></p>
   <h3>1. Beállítások</h3>
   <div class="set">
@@ -59,7 +67,9 @@ details summary{cursor:pointer;font-size:19px;font-weight:800;color:var(--gold);
     <label>Gyakorlás <select id="sWeapon"><option value="hand">Puszta kéz</option><option value="sword">Kard és pajzs</option></select></label>
     <label>Kardos kéz <select id="sSword"><option value="R">Jobb</option><option value="L">Bal</option></select></label>
   </div>
-  <h3>2. Indítás</h3>
+  <h3>2. Pálya</h3>
+  <div class="stages" id="stageList"></div>
+  <h3>3. Indítás</h3>
   <div class="row"><button id="bCam" style="font-size:26px;min-height:64px;padding:12px 40px">▶ START</button><button class="alt" id="bPrac" style="min-height:64px">Gyakorlás (kiírja, mit ismert fel)</button><button class="alt" id="bCast" style="min-height:64px">📺 Átküldés TV-re</button></div>
   <p class="small">Tedd a tabletet kb. mellmagasságba (1 méter körül), ne alacsony székre, és állj egyenesen a kalibráláskor. A Start után a böngésző engedélyt kér a kamerához: nyomd meg az „Engedélyezés” gombot.</p>
   <p id="load"></p><p id="err"></p>
@@ -72,11 +82,13 @@ details summary{cursor:pointer;font-size:19px;font-weight:800;color:var(--gold);
     <div><b>Rúgás:</b> előre vagy oldalra, térdmagasságig elég. Az elején egy lábteszt beállítja a saját mozgásodhoz.</div>
     <div><b>Melyik kézzel:</b> amelyik oldalon az ork áll; középre bármelyikkel</div>
     <div><b>Kombó:</b> egyenes, egyenes, horog = dupla sebzés</div>
-    <div><b>Guggolj:</b> a magas csapás elől</div>
-    <div><b>Hátrálj vagy hajolj oldalra:</b> kitérés a magas csapás és az ököl elől (a söprés elől ugorni kell)</div>
-    <div><b>Ugorj:</b> a söprés elől (csendes módban térdemelés csípőig)</div>
-    <div><b>Blokk:</b> két kéz az arc előtt, az ököl ellen</div>
-    <div><b>Tökéletes védés:</b> az utolsó pillanatban, az ork megszédül</div>
+    <div><b>Ork egyenes ellen:</b> hajolj el, lépj hátra vagy guggolj – blokkal ¼ sebzés</div>
+    <div><b>Ork horog ellen:</b> guggolj, lépj hátra vagy hajolj el tőle – ha felé hajolsz, nagyobbat kapsz</div>
+    <div><b>Magas suhintás ellen:</b> guggolj vagy lépj hátra – blokkal ½ sebzés</div>
+    <div><b>Söprés ellen:</b> ugorj (csendes módban térd fel) vagy lépj hátra</div>
+    <div><b>Lecsapás fentről ellen:</b> lépj hátra vagy hajolj félre – guggolni hiba!</div>
+    <div><b>Blokk:</b> két kéz az arc előtt · <b>Tökéletes védés:</b> az utolsó pillanatban, az ork megszédül</div>
+    <div><b>Figyeld a pirosan izzó kart:</b> az fog lecsapni</div>
     <div><b>Páncélos ork:</b> csak felütés · <b>Pajzsos:</b> csak horog</div>
     <div><b>Hegyi troll:</b> csak rúgás – 1–4. szinten bármilyen, 5–9. szinten közép, 10. szinttől felső</div>
     <div><b>Pajzs fel:</b> a pajzsos kéz alkarja vízszintes, a könyökkel egy szintben</div>
@@ -88,6 +100,22 @@ details summary{cursor:pointer;font-size:19px;font-weight:800;color:var(--gold);
   <p class="small">Billentyűs teszt: A/D egyenes, Q/E horog, Z/C felütés, X/V könyökütés, J/L rúgás, U/O oldalrúgás, S guggolás (tartsd), W ugrás, T térd, Szóköz blokk (tartsd), P szünet.</p>
   </details>
   <p class="small">A kamerakép nem hagyja el az eszközt, a mozgásfelismerés helyben fut. Hagyj magad körül szabad helyet.</p>
+  <details><summary>Felhőmentés (Supabase) – több eszközön ugyanaz a haladás</summary>
+    <p class="small">A mentés mindig megmarad ezen az eszközön. Ha megadod a Supabase-projekted adatait, a játékosok haladása a felhőbe is mentődik, és bármelyik eszközön betölthető.</p>
+    <div class="set"><label>Projekt URL <input id="iCloudUrl" class="inp" placeholder="https://xxxx.supabase.co"></label><label>Publishable kulcs <input id="iCloudKey" class="inp" placeholder="sb_publishable_…"></label></div>
+    <div class="row"><button class="alt" id="bCloudSave">Mentés és kapcsolódás</button><button class="alt" id="bCloudPull">Letöltés a felhőből</button><button class="alt" id="bCopySql">SQL másolása</button></div>
+    <p id="cloudMsg" class="small"></p>
+    <pre class="sql" id="sqlBox">create table if not exists fk_profiles (
+  name text primary key,
+  data jsonb not null,
+  updated_at timestamptz not null default now()
+);
+alter table fk_profiles enable row level security;
+create policy "fk_select" on fk_profiles for select using (true);
+create policy "fk_insert" on fk_profiles for insert with check (true);
+create policy "fk_update" on fk_profiles for update using (true);
+create policy "fk_delete" on fk_profiles for delete using (true);</pre>
+  </details>
   <div class="row"><button class="alt" id="bKeys">Billentyűs teszt (kamera nélkül)</button><button class="alt" id="bReset">Haladás törlése</button></div>
 </div></div>
 
@@ -120,7 +148,7 @@ details summary{cursor:pointer;font-size:19px;font-weight:800;color:var(--gold);
   <h3>Hősöd tulajdonságai</h3>
   <div class="stats" id="endHero"></div>
   <p class="small">Két kéz a fej fölött 2 másodpercig: új kör.</p>
-  <div class="row"><button id="bAgain">Új kör</button><button class="alt" id="bMenu2">Menü</button></div>
+  <div class="row"><button id="bNext" style="display:none">Következő pálya</button><button id="bAgain">Újra ezt a pályát</button><button class="alt" id="bMenu2">Menü</button></div>
 </div></div>
 
 <script>
@@ -131,13 +159,38 @@ let W=0,H=0,DPR=1,bg=null;
 const lerp=(a,b,t)=>a+(b-a)*t;
 
 /* ---------- mentés ---------- */
-const HKEY='fitnessKalandor.hero.v1',SKEY='fitnessKalandor.settings.v1';
-const freshHero=()=>({xp:0,gold:0,best:0,games:0,tStrikes:0,tDodge:0,tActive:0});
-function loadHero(){try{const h=JSON.parse(localStorage.getItem(HKEY));if(h&&typeof h.xp==='number')return Object.assign(freshHero(),h)}catch(e){}return freshHero()}
-let hero=loadHero();
-const saveHero=()=>{try{localStorage.setItem(HKEY,JSON.stringify(hero))}catch(e){}};
-const S={diff:'normal',sens:1,quiet:false,sound:true,model:'lite',weapon:'hand',swordHand:'R'};
+const HKEY='fitnessKalandor.hero.v1',PKEY='fitnessKalandor.profiles.v1',SKEY='fitnessKalandor.settings.v1';
+const freshHero=()=>({xp:0,gold:0,best:0,games:0,tStrikes:0,tDodge:0,tActive:0,stages:{},updated:0});
+const BADNAME=n=>!n||n==='__proto__'||n==='constructor'||n==='prototype';
+function sanitizeHero(d){const h=freshHero();if(!d||typeof d!=='object')return h;
+  for(const k of['xp','gold','best','games','tStrikes','tDodge','tActive','updated'])h[k]=Math.max(0,Number(d[k])||0);
+  if(d.stages&&typeof d.stages==='object')for(const i in d.stages){const ii=parseInt(i,10);if(ii>=0&&ii<50&&d.stages[i])h.stages[ii]={done:!!d.stages[i].done,best:Math.max(0,Number(d.stages[i].best)||0)}}
+  return h}
+function loadProfiles(){
+  try{const P=JSON.parse(localStorage.getItem(PKEY));if(P&&P.list&&typeof P.cur==='string'){const out={cur:P.cur,list:{}};for(const n in P.list)if(!BADNAME(n))out.list[n.slice(0,24)]=sanitizeHero(P.list[n]);if(out.list[out.cur])return out}}catch(e){}
+  let h=freshHero();try{const o=JSON.parse(localStorage.getItem(HKEY));if(o&&typeof o.xp==='number')h=sanitizeHero(o)}catch(e){}
+  return{cur:'Játékos 1',list:{'Játékos 1':h}}}
+let PR=loadProfiles(),hero=PR.list[PR.cur];
+const saveLocal=()=>{try{localStorage.setItem(PKEY,JSON.stringify(PR))}catch(e){}};
+const saveHero=()=>{hero.updated=Date.now();PR.list[PR.cur]=hero;saveLocal();cloudPush(PR.cur)};
+/* ---------- felhő (Supabase REST) ---------- */
+const cloudOn=()=>!!(S.cloudUrl&&S.cloudKey);
+const cloudHdr=()=>S.cloudKey.startsWith('sb_')?{apikey:S.cloudKey,'Content-Type':'application/json'}:{apikey:S.cloudKey,Authorization:'Bearer '+S.cloudKey,'Content-Type':'application/json'};
+const cloudBase=()=>S.cloudUrl.trim().replace(/\/+$/,'')+'/rest/v1/fk_profiles';
+function setCloud(m){const e=$('cloudMsg');if(e)e.textContent=m}
+async function cloudPush(name){if(!cloudOn()||!PR.list[name])return;
+  try{const r=await fetch(cloudBase()+'?on_conflict=name',{method:'POST',headers:Object.assign(cloudHdr(),{Prefer:'resolution=merge-duplicates'}),body:JSON.stringify([{name,data:PR.list[name],updated_at:new Date(PR.list[name].updated||Date.now()).toISOString()}])});
+    setCloud(r.ok?`Felhőbe mentve: ${name} ✓`:'Felhőmentés hiba ('+r.status+') – ellenőrizd az URL-t, a kulcsot és a táblát')}catch(e){setCloud('A felhő nem érhető el – a mentés megmaradt ezen az eszközön')}}
+async function cloudPull(){if(!cloudOn())return;
+  try{const r=await fetch(cloudBase()+'?select=name,data,updated_at',{headers:cloudHdr()});if(!r.ok){setCloud('Letöltés hiba ('+r.status+')');return}
+    const rows=await r.json();let n=0;
+    for(const row of(Array.isArray(rows)?rows:[])){if(!row||typeof row.name!=='string'||BADNAME(row.name))continue;const nm=row.name.slice(0,24),rem=sanitizeHero(row.data),loc=PR.list[nm];
+      if(!loc||rem.updated>loc.updated){PR.list[nm]=rem;n++}}
+    hero=PR.list[PR.cur]||hero;saveLocal();renderProfiles();renderStages();heroLine();setCloud(`Felhő rendben: ${rows.length} játékos, ${n} frissítve ✓`)}catch(e){setCloud('A felhő nem érhető el')}}
+async function cloudDelete(name){if(!cloudOn())return;try{await fetch(cloudBase()+'?name=eq.'+encodeURIComponent(name),{method:'DELETE',headers:cloudHdr()})}catch(e){}}
+const S={diff:'normal',sens:1,quiet:false,sound:true,model:'lite',weapon:'hand',swordHand:'R',cloudUrl:'',cloudKey:''};
 try{Object.assign(S,JSON.parse(localStorage.getItem(SKEY))||{})}catch(e){}
+if(!S.cloudUrl&&!S.cloudKey){S.cloudUrl='https://dtqymlycecigtpklxfrw.supabase.co';S.cloudKey='sb_publishable_qgIktJXyH_v3baYULGePSg_QLGVfje6'}
 const saveS=()=>{try{localStorage.setItem(SKEY,JSON.stringify(S))}catch(e){}};
 function levelInfo(xp){let l=1,need=100,acc=0;while(xp>=acc+need){acc+=need;l++;need=100+60*(l-1)}return{lvl:l,into:xp-acc,need}}
 function derived(h){const lvl=levelInfo(h.xp).lvl;return{lvl,ero:1+Math.floor(h.tStrikes/60),ugy:1+Math.floor(h.tDodge/15),allo:1+Math.floor(h.tActive/120),elet:100+(lvl-1)*10}}
@@ -158,30 +211,64 @@ const TYPES={
   shield:{name:'Pajzsos ork',hp:2,need:'horog',skin:'#78a84c',dark:'#46692a',scale:1,pts:150},
   troll:{name:'Hegyi troll',hp:3,need:'rúgás',skin:'#7c93a3',dark:'#4a5d6b',scale:1.3,pts:250}};
 const NEED={'felütés':'Felütés kell!','horog':'Horog kell!','rúgás':'Rúgás kell!'};
-const ATK={high:{label:'GUGGOLJ!'},low:{label:'UGORJ!',quiet:'TÉRDET FEL!'},punch:{label:'BLOKK!'}};
-const WAVES=[
-  {title:'1. hullám – Bemelegítő orkok',sub:'Azzal a kezeddel üss, amelyik oldalon az ork áll',list:['basic','basic','basic','basic','basic'],lanes:[0,-1,1,0,-1],max:1},
-  {title:'2. hullám – Páncél és pajzs',sub:'Páncélos: felütés · Pajzsos: horog',list:['basic','armor','shield','armor','basic','shield','armor'],max:2},
-  {title:'3. hullám – A hegyi troll',sub:'A trollt csak rúgással lehet legyőzni',list:['shield','troll','armor','basic','troll','shield','armor','troll'],max:2}];
-
+/* ork támadások: side = melyik képernyőoldali karral jön */
+const ATTACKS={
+  jab:{name:'EGYENES',hint:'hajolj el, lépj hátra vagy blokkolj',mult:.8,side:true},
+  hook:{name:'HOROG',hint:'guggolj, lépj hátra vagy hajolj el tőle',mult:1,side:true},
+  high:{name:'MAGAS SUHINTÁS',hint:'guggolj vagy lépj hátra',mult:1.1,side:true},
+  low:{name:'SÖPRÉS',hint:'ugorj vagy lépj hátra',qhint:'térdet fel vagy lépj hátra',mult:.9,side:true},
+  overhead:{name:'LECSAPÁS FENTRŐL',hint:'lépj hátra vagy hajolj félre – ne guggolj!',mult:1.5,side:false}};
+/* védekezések: [mód, sebzésszorzó, felirat] – az első teljesülő számít, a legkisebb sebzés nyer */
+const DEFENSES={
+  jab:[['lean',0,'Elhajoltál!'],['back',0,'Hátraléptél!'],['duck',0,'Alábújtál!'],['block',.25,'Blokkoltad']],
+  hook:[['duck',0,'Alábújtál!'],['back',0,'Hátraléptél!'],['leanAway',0,'Elhajoltál!'],['block',.25,'Blokkoltad'],['leanInto',1.25,'Belehajoltál!']],
+  high:[['duck',0,'Alábújtál!'],['back',0,'Hátraléptél!'],['block',.5,'Blokk – részben']],
+  low:[['jump',0,'Átugrottad!'],['back',0,'Hátraléptél!']],
+  overhead:[['back',0,'Hátraléptél!'],['lean',0,'Félrehajoltál!'],['block',.5,'Blokk – részben'],['duck',1.25,'Ne guggolj fentről jövő ütés elől!']]};
+const STAGES=[
+  {name:'Bemelegítő aréna',sub:'Egyenesek és suhintások',atks:['jab','high'],waves:[
+    {title:'1. hullám – Bemelegítés',sub:'Azzal a kezeddel üss, amelyik oldalon az ork áll',list:['basic','basic','basic'],lanes:[0,-1,1],max:1},
+    {title:'2. hullám – Kitérések',sub:'Egyenes elől hajolj vagy lépj hátra, suhintás elől guggolj',list:['basic','basic','basic','basic'],max:1}]},
+  {name:'Páncél és pajzs',sub:'Felütés és horog kell',atks:['jab','hook','high','low'],waves:[
+    {title:'1. hullám – Páncélosok',sub:'Páncélos ork: csak felütés hat rá',list:['basic','armor','armor','basic'],max:1},
+    {title:'2. hullám – Pajzsosok',sub:'Pajzsos ork: csak horog hat rá',list:['shield','basic','shield','armor'],max:2}]},
+  {name:'A hegyi troll',sub:'Rúgás és lecsapás fentről',atks:['jab','hook','high','low','overhead'],waves:[
+    {title:'1. hullám – Előőrs',sub:'Horog elől hajolj a másik irányba!',list:['basic','shield','armor'],max:2},
+    {title:'2. hullám – A troll',sub:'A trollt csak rúgással lehet legyőzni',list:['troll','basic','troll'],max:2}]},
+  {name:'Orkcsapat',sub:'Egyszerre többen támadnak',atks:['jab','hook','high','low','overhead'],waves:[
+    {title:'1. hullám – Rajtaütés',sub:'Figyeld, melyik karjuk lendül!',list:['basic','armor','shield','basic','armor'],max:2},
+    {title:'2. hullám – Körbevesznek',sub:'Három ork egyszerre',list:['shield','armor','basic','troll','shield','armor'],max:3}]},
+  {name:'Trollok éjszakája',sub:'Csak az ügyesek élik túl',atks:['jab','hook','high','low','overhead'],waves:[
+    {title:'1. hullám – Mozgolódás',sub:'A trollok fentről csapnak le',list:['troll','armor','troll','shield'],max:2},
+    {title:'2. hullám – Trollroham',sub:'Rúgj, és ne állj egy helyben!',list:['troll','troll','basic','troll','armor'],max:3}]},
+  {name:'Bajnokok viadala',sub:'Minden, amit eddig tanultál',atks:['jab','hook','high','low','overhead'],waves:[
+    {title:'1. hullám – Előcsatározás',sub:'Vegyes ellenfelek',list:['basic','shield','armor','basic','shield'],max:3},
+    {title:'2. hullám – Elit csapat',sub:'Páncél, pajzs, troll',list:['armor','shield','troll','armor','shield','troll'],max:3},
+    {title:'3. hullám – A bajnok',sub:'Két troll egyszerre',list:['troll','troll','troll'],max:2}]}];
+const TYPE_ATKS={basic:['jab','hook','high','low'],armor:['jab','hook','high','low'],shield:['jab','hook','low','overhead'],troll:['high','low','overhead']};
 let mode='menu',input='cam',G=null,ids=0;
-function newGame(practice){
+function nextStage(){const st2=hero.stages||{};for(let i=0;i<STAGES.length;i++)if(!(st2[i]&&st2[i].done))return i;return STAGES.length-1}
+function stageUnlocked(i){return i===0||!!(hero.stages&&hero.stages[i-1]&&hero.stages[i-1].done)}
+let selStage=null;
+function newGame(practice,stage){
   const d=derived(hero);
-  G={score:0,hp:d.elet,maxHp:d.elet,lvl:d.lvl,wave:-1,queue:[],laneQ:null,spawnT:1.2,waveDelay:0,waveDone:false,orks:[],texts:[],fx:[],combo:[],
+  if(typeof stage!=='number')stage=selStage!=null?selStage:nextStage();
+  G={stage,waves:STAGES[stage].waves,hpShow:d.elet,dmgPop:null,score:0,hp:d.elet,maxHp:d.elet,lvl:d.lvl,wave:-1,queue:[],laneQ:null,spawnT:1.2,waveDelay:0,waveDone:false,orks:[],texts:[],fx:[],combo:[],
      hits:0,kills:0,dodges:0,perfects:0,strikes:0,kicks:0,activeMs:0,errors:{rossz:0,hatas:0,sebzes:0},
      practice:!!practice,cnt:{},moveKey:null,gloves:{L:-1e9,R:-1e9},kick:null,move:'',moveT:-1e9,banner:null,shake:0,hurtAt:-1e9,frozen:false,view:0};
   if(practice){G.wave=0;G.moveKey=null}
   else startWave(0,performance.now());
   mode='play';showOverlay(null);
 }
-function startWave(i,now){const w=WAVES[i];G.wave=i;G.queue=[...w.list];G.laneQ=w.lanes?[...w.lanes]:null;G.spawnT=1.5;G.waveDone=false;G.banner={t:now,title:w.title,sub:w.sub};SFX.wave()}
+function startWave(i,now){const w=G.waves[i];G.wave=i;G.queue=[...w.list];G.laneQ=w.lanes?[...w.lanes]:null;G.spawnT=1.5;G.waveDone=false;G.banner={t:now,title:(i===0?STAGES[G.stage].name+' · ':'')+w.title,sub:w.sub};SFX.wave()}
 function spawn(alive){
   const type=G.queue.shift();const used=alive.map(o=>o.lane);
   let lane=G.laneQ&&G.laneQ.length?G.laneQ.shift():null;
   if(lane===null||used.includes(lane)){const free=[-1,0,1].filter(l=>!used.includes(l));lane=free[Math.floor(Math.random()*free.length)]??0}
   G.orks.push({id:ids++,type,lane,d:1,hp:TYPES[type].hp,state:'walk',t:0,wt:0,wd:1,atk:null,hitAt:-1e9,deadT:0,last:null});
 }
-function pickAttack(o){const opts=o.type==='troll'?['high','low']:['high','low','punch'];let a;do{a=opts[Math.floor(Math.random()*opts.length)]}while(a===o.last&&Math.random()<.6);o.last=a;return a}
+function pickAttack(o){const pool=TYPE_ATKS[o.type].filter(a=>STAGES[G.stage].atks.includes(a));const opts=pool.length?pool:['jab'];let a,n=0;do{a=opts[Math.floor(Math.random()*opts.length)]}while(a===o.last&&opts.length>1&&n++<5);o.last=a;
+  let side=Math.random()<.5?'L':'R';if(o.type==='shield')side='R';if(o.type==='troll')side='R';return{id:a,side}}
 function orkPos(o){const ty=TYPES[o.type];return{x:W/2+o.lane*lerp(W*.26,W*.055,o.d),y:lerp(H*.97,H*.5,o.d),s:lerp(H*.0016,H*.0005,o.d)*ty.scale}}
 function addText(txt,x,y,col,size){G.texts.push({txt,x,y,t:performance.now(),col:col||'#fff7e6',size:size||34})}
 
@@ -192,32 +279,51 @@ function update(now,dt){
   const P=DIFF[S.diff],alive=G.orks.filter(o=>o.state!=='dead');
   if(G.practice){}
   else if(G.waveDelay>0){G.waveDelay-=dt;if(G.waveDelay<=0)startWave(G.wave+1,now)}
-  else if(G.queue.length){G.spawnT-=dt;if(alive.length<WAVES[G.wave].max&&G.spawnT<=0){spawn(alive);G.spawnT=P.gap}}
-  else if(!alive.length&&!G.waveDone){G.waveDone=true;if(G.wave<WAVES.length-1){G.waveDelay=2.6;addText('Hullám teljesítve!',W/2,H*.45,'#f2c14e',48)}else{setTimeout(()=>endGame(true),1200)}}
+  else if(G.queue.length){G.spawnT-=dt;if(alive.length<G.waves[G.wave].max&&G.spawnT<=0){spawn(alive);G.spawnT=P.gap}}
+  else if(!alive.length&&!G.waveDone){G.waveDone=true;if(G.wave<G.waves.length-1){G.waveDelay=2.6;addText('Hullám teljesítve!',W/2,H*.45,'#f2c14e',48)}else{setTimeout(()=>endGame(true),1200)}}
   for(const o of G.orks){
     if(o.state==='dead'){o.deadT+=dt;continue}
     if(o.state==='walk'){o.d-=P.speed*dt*(o.type==='troll'?.8:1);if(o.d<=0){o.d=0;o.state='idle';o.t=.5+Math.random()*.6}}
     else if(o.state==='idle'){o.t-=dt;if(o.t<=0){o.state='wind';o.wt=0;o.wd=P.wind*(o.type==='troll'?1.15:1);o.atk=pickAttack(o)}}
-    else if(o.state==='wind'){o.wt+=dt;if(o.wt>=o.wd){const stun=strike(o,now);o.state=stun?'stun':'recover';o.t=stun?1.6:.6;if(mode!=='play')return}}
+    else if(o.state==='wind'){o.wt+=dt;if(o.wt>=o.wd){const r=strike(o,now);o.out=r;o.state='strike';o.t=.32;if(mode!=='play')return}}
+    else if(o.state==='strike'){o.t-=dt;if(o.t<=0){o.state=o.out==='perfect'?'stun':'recover';o.t=o.out==='perfect'?1.6:.55}}
     else if(o.state==='recover'){o.t-=dt;if(o.t<=0){o.state='idle';o.t=.7+Math.random()*.8}}
     else if(o.state==='stun'){o.t-=dt;if(o.t<=0){o.state='idle';o.t=.4}}
   }
   G.orks=G.orks.filter(o=>!(o.state==='dead'&&o.deadT>1.3));
   G.texts=G.texts.filter(t=>now-t.t<1200);G.fx=G.fx.filter(f=>now-f.t<400);
   const tv=st.on.duck?1:st.on.jump?-1:0;G.view=lerp(G.view,tv,Math.min(1,dt*10));
+  if(G.hpShow>G.hp&&now-G.hurtAt>350)G.hpShow=Math.max(G.hp,G.hpShow-G.maxHp*dt*.6);
+}
+function defState(now){
+  const q=S.quiet;
+  return{duck:[st.on.duck||now-st.last.duck<250,st.since.duck],
+    jump:[q?(st.on.knee||now-st.last.knee<400):(st.on.jump||now-st.last.jump<450),q?st.since.knee:st.since.jump],
+    back:[now-st.last.back<650,st.since.back],
+    lean:[st.on.lean||now-st.last.lean<250,st.since.lean],
+    block:[st.on.block||now-st.last.block<200,st.since.block]};
+}
+function resolveDefense(atk,now){
+  const D=defState(now),out=[];
+  for(const[m,mult,label]of DEFENSES[atk.id]){
+    let on=false,since=0;
+    if(m==='leanAway'||m==='leanInto'){if(D.lean[0]){const away=evade.leanKey!==atk.side;on=m==='leanAway'?away:!away;since=D.lean[1]}}
+    else if(D[m]){on=D[m][0];since=D[m][1]}
+    if(on)out.push({m,mult,label,since});
+  }
+  if(!out.length)return{m:'none',mult:1,label:'Találat ért!',since:0};
+  out.sort((a,b)=>a.mult-b.mult);return out[0];
 }
 function strike(o,now){
-  const a=o.atk,q=orkPos(o),hy=q.y-330*q.s;let ok,since;
-  const ev=st.on.lean||now-st.last.lean<250||now-st.last.back<600,evSince=Math.max(st.on.lean||now-st.last.lean<250?st.since.lean:0,now-st.last.back<600?st.since.back:0);
-  if(a==='high'){ok=st.on.duck||now-st.last.duck<250;since=st.since.duck;if(!ok&&ev){ok=true;since=evSince}}
-  else if(a==='low'){if(S.quiet){ok=st.on.knee||now-st.last.knee<400;since=st.since.knee}else{ok=st.on.jump||now-st.last.jump<450;since=st.since.jump}}
-  else{ok=st.on.block||now-st.last.block<200;since=st.since.block;if(!ok&&ev){ok=true;since=evSince}}
-  if(ok){G.dodges++;if(now-since<500){G.perfects++;G.score+=50;addText('Tökéletes! +50',q.x,hy,'#ffe27a',40);SFX.perfect();return true}
-    G.score+=20;addText('Kivédve! +20',q.x,hy,'#bfe9ff',34);SFX.whoosh();return false}
-  let dmg=DIFF[S.diff].dmg*(o.type==='troll'?1.6:1);
-  if(st.on.block){dmg/=2;addText('Részben védve',q.x,hy,'#ffb38a',32)}else addText('Találat ért!',q.x,hy,'#ff7b6b',34);
-  G.errors.sebzes++;G.hp=Math.max(0,G.hp-dmg);G.shake=1;G.hurtAt=now;SFX.hurt();
-  if(G.hp<=0)endGame(false);return false;
+  const q=orkPos(o),hy=q.y-330*q.s,A=ATTACKS[o.atk.id],r=resolveDefense(o.atk,now);
+  if(r.mult===0){G.dodges++;
+    if(now-r.since<500){G.perfects++;G.score+=50;addText('Tökéletes! '+r.label+' +50',q.x,hy,'#ffe27a',38);SFX.perfect();return'perfect'}
+    G.score+=20;addText(r.label+' +20',q.x,hy,'#bfe9ff',34);SFX.whoosh();return'dodge'}
+  const dmg=Math.round(DIFF[S.diff].dmg*(o.type==='troll'?1.4:1)*A.mult*r.mult);
+  addText(r.m==='none'?'Találat ért!':r.label,q.x,hy,r.mult<1?'#ffb38a':'#ff7b6b',r.mult>1?30:34);
+  if(r.mult<1)SFX.clank();
+  G.errors.sebzes++;G.hp=Math.max(0,G.hp-dmg);G.shake=r.mult<1?.4:1;G.hurtAt=now;G.dmgPop={v:dmg,t:now};SFX.hurt();
+  if(G.hp<=0)endGame(false);return r.mult<1?'block':'hit';
 }
 function practiceEvent(side,type,now,label0,extra){
   if(mode!=='play'||!G||!G.practice)return;
@@ -257,11 +363,13 @@ function endGame(win){
   const before=derived(hero);
   const xpGain=Math.round(G.score/10)+(win?50:0),goldGain=G.kills*5+G.perfects*3+(win?20:0);
   hero.xp+=xpGain;hero.gold+=goldGain;hero.games++;hero.best=Math.max(hero.best,G.score);
-  hero.tStrikes+=G.strikes+G.kicks*2;hero.tDodge+=G.dodges+G.perfects;hero.tActive+=Math.round(G.activeMs/1000);saveHero();
+  hero.tStrikes+=G.strikes+G.kicks*2;hero.tDodge+=G.dodges+G.perfects;hero.tActive+=Math.round(G.activeMs/1000);
+  const sg=hero.stages[G.stage]||{done:false,best:0};hero.stages[G.stage]={done:sg.done||win,best:Math.max(sg.best,G.score)};saveHero();
   const after=derived(hero),e=G.errors,errs=e.rossz+e.hatas+e.sebzes,att=G.hits+e.rossz+e.hatas;
   const acc=att?Math.round(G.hits/att*100):0,sec=Math.round(G.activeMs/1000);
-  $('endTitle').textContent=win?'Győzelem! Az aréna a tiéd':'Elestél… de a gyógyító már vár';
-  $('endSub').textContent=win?'Mindhárom hullámot legyőzted.':`A ${G.wave+1}. hullámig jutottál. Próbáld újra!`;
+  $('endTitle').textContent=win?'Győzelem! '+STAGES[G.stage].name+' teljesítve':'Elestél… de a gyógyító már vár';
+  $('endSub').textContent=win?(G.stage<STAGES.length-1?'Megnyílt a következő pálya: '+STAGES[G.stage+1].name:'Minden pályát teljesítettél – bajnok vagy!'):`${STAGES[G.stage].name}: a ${G.wave+1}. hullámig jutottál. Próbáld újra!`;
+  const nb=$('bNext');nb.style.display=win&&G.stage<STAGES.length-1?'':'none';if(win&&G.stage<STAGES.length-1)nb.textContent='Következő pálya: '+STAGES[G.stage+1].name;
   const box=(l,v,plus)=>`<div class="stat"><span>${l}</span><strong>${v}</strong>${plus?`<em>${plus}</em>`:''}</div>`;
   $('endStats').innerHTML=[box('Pont',G.score),box('Kiütött orkok',G.kills),box('Találatok',G.hits),box('Hibák összesen',errs),
     box('Rossz kéz / láb',e.rossz),box('Nem ható ütés',e.hatas),box('Ért találat',e.sebzes),box('Pontosság',acc+'%'),
@@ -270,13 +378,13 @@ function endGame(win){
   const inc=(a,b)=>b>a?'+'+(b-a):'';
   $('endHero').innerHTML=[box('Szint',after.lvl,inc(before.lvl,after.lvl)),box('Erő',after.ero,inc(before.ero,after.ero)),box('Ügyesség',after.ugy,inc(before.ugy,after.ugy)),
     box('Állóképesség',after.allo,inc(before.allo,after.allo)),box('Életerő',after.elet,inc(before.elet,after.elet)),box('Arany',hero.gold)].join('');
-  showOverlay('end');heroLine();
+  showOverlay('end');heroLine();renderStages();
 }
 
 /* ---------- testfelismerés ---------- */
 let landmarker=null,camOn=false,lastVT=-1,pose=null,seenAt=0,bodyOK=false,feetOK=false,base=null,lastMotion=0,lastP=null;
 const st={on:{duck:false,jump:false,block:false,knee:false,shield:false,lean:false},since:{duck:0,jump:0,block:0,knee:0,shield:0,lean:0,back:0},last:{duck:-1e9,jump:-1e9,block:-1e9,knee:-1e9,shield:-1e9,lean:-1e9,back:-1e9}};
-const evade={sz:[],cd:0,leanSide:null};
+const evade={sz:[],cd:0,leanSide:null,leanKey:null};
 function setState(n,v,now){if(v&&!st.on[n]){st.since[n]=now;if(n!=='knee')practiceEvent(null,n,now)}st.on[n]=v;if(v)st.last[n]=now}
 const hist={L:[],R:[]},cd={L:0,R:0},kcd={L:0,R:0};
 const gest={hips:0,head:0,hipsOn:false,headOn:false,lock:false};
@@ -334,7 +442,7 @@ function analyze(now){
   const guard=w=>w.v>.4&&w.y<sm.y+.08*T&&w.y>nose.y-.5*T&&Math.abs(w.x-nose.x)<.8*sw;
   setState('block',guard(wL)&&guard(wR),now);
   const lx=(sm.x-hm.x)/T,lean=!duck&&!jump&&Math.abs(lx)>.22*k;
-  if(lean&&!st.on.lean){evade.leanSide=lx<0?'balra':'jobbra'}
+  if(lean&&!st.on.lean){evade.leanSide=lx<0?'balra':'jobbra';evade.leanKey=lx<0?'L':'R'}
   if(lean!==st.on.lean){if(lean){st.since.lean=now;st.on.lean=true;st.last.lean=now;practiceEvent(null,'lean',now,'Oldalra hajlás '+evade.leanSide,{side:lx<0?'L':'R'})}else st.on.lean=false}
   if(lean)st.last.lean=now;
   const bsz=T;evade.sz.push({t:now,v:bsz});while(evade.sz.length>2&&now-evade.sz[0].t>700)evade.sz.shift();
@@ -433,15 +541,14 @@ function swordCheck(h,w,sh,nose,now,T,sm,k){
   if(t){wpn.cdS=now+450;hist[h].length=0;practiceEvent(h,t,now,'Kard: '+t)}
 }
 let lastLG=null;
-const legSt={L:{kick:false,upT:0,upFired:false},R:{kick:false,upT:0,upFired:false}};
+const legSt={L:{kick:false,kicked:false,wasUp:false},R:{kick:false,kicked:false,wasUp:false}};
 function checkLeg(h,g,now,k){
   const s=legSt[h];if(!g.ok)return;
   const kick=g.ad>base.kickA*k&&(g.shin<.7||g.hang<.15||g.lat>.7);
-  if(kick&&!s.kick&&now>=kcd[h]){s.kick=true;s.upFired=true;kcd[h]=now+600;playerAttack(h,'kick',g.lat>.7?'oldal':'elülső',now,g.hf<.55?'alsó':g.hf<.95?'közép':'felső');return}
+  if(kick&&!s.kick&&now>=kcd[h]){s.kick=true;s.kicked=true;kcd[h]=now+600;playerAttack(h,'kick',g.lat>.7?'oldal':'elülső',now,g.hf<.55?'alsó':g.hf<.95?'közép':'felső');return}
   if(g.ad<.12)s.kick=false;
-  const up=g.kd>base.kneeThr*k&&g.shin>.7&&g.hang>.2;
-  if(up){if(!s.upT)s.upT=now;else if(!s.upFired&&!s.kick&&now-s.upT>350){s.upFired=true;practiceEvent(h,'térdemelés',now)}}
-  else if(g.kd<.1){s.upT=0;s.upFired=false}
+  if(g.kd>base.kneeThr*k&&g.shin>.7&&g.hang>.2)s.wasUp=true;
+  if(g.kd<.1){if(s.wasUp&&!s.kicked)practiceEvent(h,'térdemelés',now);s.wasUp=false;s.kicked=false}
 }
 const LEGSTEPS=[{id:'kneeL',side:'L',kind:'knee',fig:'térdemelés',txt:'Emeld fel a BAL térdedet csípőmagasságba, aztán tedd le'},
   {id:'kneeR',side:'R',kind:'knee',fig:'térdemelés',txt:'Emeld fel a JOBB térdedet csípőmagasságba, aztán tedd le'},
@@ -484,7 +591,7 @@ function gestures(now,dt){
   const fire=f=>{gest.lock=true;gest.hips=gest.head=0;f()};
   if(mode==='play'){if(gest.hips>1.8)fire(pauseGame);else if(gest.head>2.2)fire(toMenu)}
   else if(mode==='pause'){if(gest.head>1.8)fire(resume)}
-  else if(mode==='end'){if(gest.head>1.8)fire(newGame)}
+  else if(mode==='end'){if(gest.head>1.8)fire(()=>newGame(false,G?G.stage:undefined))}
   else if(mode==='legcal'){if(gest.head>1.8)fire(finishLegCal)}
 }
 
@@ -544,15 +651,29 @@ function drawOrk(o,now){
   cx.fillStyle='#4b3322';rr(-50+sw,-125,38,110,12);rr(12-sw,-125,38,110,12);
   cx.fillStyle='#24160d';rr(-58+sw,-30,52,30,10);rr(6-sw,-30,52,30,10);
   cx.translate(0,bob);
-  const p=o.state==='wind'?Math.min(1,o.wt/o.wd):0;let L={x:-100,y:-150},R={x:100,y:-150};
-  if(o.state==='wind'){if(o.atk==='high')R={x:60-20*p,y:-260-110*p};else if(o.atk==='low'){R={x:120+30*p,y:-90+30*p};L={x:-110,y:-120}}else{R={x:95,y:-215};L={x:-60+40*p,y:-235}}}
+  const p=o.state==='wind'?Math.min(1,o.wt/o.wd):0;let L={x:-100,y:-150},R={x:100,y:-150},atkSide=null,trail=[];
+  if((o.state==='wind'||o.state==='strike')&&o.atk){
+    const sd=o.atk.side,sg=sd==='L'?-1:1,id=o.atk.id,stk=o.state==='strike',k=stk?Math.min(1,1-o.t/.32):0;
+    const pose=kk=>{if(id==='jab')return stk?{x:lerp(55,5,kk)*sg,y:-250}:{x:(70+12*p)*sg,y:-222+12*p};
+      if(id==='hook')return stk?{x:lerp(165,-70,kk)*sg,y:-265}:{x:(110+55*p)*sg,y:-250-15*p};
+      if(id==='high')return stk?{x:lerp(145,-165,kk)*sg,y:-320}:{x:(90+55*p)*sg,y:-280-60*p};
+      if(id==='low')return stk?{x:lerp(135,-145,kk)*sg,y:-45}:{x:(110+30*p)*sg,y:-100+45*p};
+      return stk?{x:25*sg,y:lerp(-470,-110,kk)}:{x:30*sg,y:-330-140*p}};
+    const hand=pose(k);atkSide=sd;
+    if(stk)for(const d of[.12,.24,.36])if(k-d>0)trail.push(pose(k-d));
+    const guard={x:-50*sg,y:-235};
+    if(sd==='L'){L=hand;R=o.type==='shield'?R:guard}else{R=hand;L=o.type==='shield'?L:guard}
+  }
   if(o.state==='recover'&&o.t>.35)R={x:20,y:-170};
   cx.fillStyle=ty.skin;ell(0,-190,82,88);
   cx.fillStyle='#6b4428';rr(-76,-252,52,125,20);rr(24,-252,52,125,20);
   if(o.type==='armor'){cx.fillStyle='#9aa3ab';rr(-70,-262,140,125,26);cx.fillStyle='#c8d0d6';rr(-62,-256,124,10,5);cx.fillStyle='#5f6870';for(const rx of[-50,50])for(const ry of[-235,-160]){cx.beginPath();cx.arc(rx,ry,5,0,7);cx.fill()}}
   cx.fillStyle='#3a2414';rr(-82,-137,164,20,6);cx.fillStyle='#d9a441';rr(-12,-139,24,24,4);
+  if(atkSide){const h=atkSide==='L'?L:R,sx=atkSide==='L'?-72:72,gp=o.state==='strike'?.8:.35+.45*p+Math.sin(now/60)*.1;
+    cx.strokeStyle=`rgba(255,70,30,${gp})`;cx.lineWidth=64;cx.lineCap='round';cx.beginPath();cx.moveTo(sx,-240);cx.lineTo(h.x,h.y);cx.stroke();
+    trail.forEach((t2,i)=>{cx.fillStyle=`rgba(255,240,200,${.35-i*.1})`;cx.beginPath();cx.arc(t2.x,t2.y,30,0,7);cx.fill()})}
   arm(-72,-240,L,ty);arm(72,-240,R,ty);
-  if(o.type==='troll'){cx.save();cx.translate(R.x,R.y);cx.rotate(o.state==='wind'&&o.atk==='high'?-.3:.9);cx.fillStyle='#6b4423';rr(-14,-170,28,180,14);cx.fillStyle='#57361b';ell(0,-170,32,42);cx.restore()}
+  if(o.type==='troll'){const id=o.atk&&o.atk.id;cx.save();cx.translate(R.x,R.y);cx.rotate(o.state==='wind'&&(id==='high'||id==='overhead')?-.3:o.state==='strike'?1.7:.9);cx.fillStyle='#6b4423';rr(-14,-170,28,180,14);cx.fillStyle='#57361b';ell(0,-170,32,42);cx.restore()}
   const hy=-300;cx.fillStyle=ty.skin;tri(-50,hy-5,-100,hy-35,-48,hy-30);tri(50,hy-5,100,hy-35,48,hy-30);ell(0,hy,58,56);ell(0,hy+28,64,38);
   cx.fillStyle='#ffd23f';ell(-22,hy-8,11,8);ell(22,hy-8,11,8);cx.fillStyle='#111';ell(-22,hy-8,4,5);ell(22,hy-8,4,5);
   cx.strokeStyle=ty.dark;cx.lineWidth=8;cx.lineCap='round';cx.beginPath();cx.moveTo(-38,hy-28);cx.lineTo(-10,hy-18);cx.moveTo(38,hy-28);cx.lineTo(10,hy-18);cx.stroke();
@@ -568,18 +689,34 @@ function icon(kind,x,y,r){cx.fillStyle='#fff7e6';cx.beginPath();
   else if(kind==='low'){cx.moveTo(x-r*.35,y+r*.8);cx.lineTo(x+r*.35,y+r*.8);cx.lineTo(x+r*.35,y);cx.lineTo(x+r*.75,y);cx.lineTo(x,y-r*.8);cx.lineTo(x-r*.75,y);cx.lineTo(x-r*.35,y)}
   else{cx.moveTo(x,y-r*.85);cx.lineTo(x+r*.7,y-r*.55);cx.quadraticCurveTo(x+r*.7,y+r*.45,x,y+r*.9);cx.quadraticCurveTo(x-r*.7,y+r*.45,x-r*.7,y-r*.55)}
   cx.closePath();cx.fill()}
+function atkIcon(id,x,y,r,sg){cx.fillStyle='#fff7e6';cx.strokeStyle='#fff7e6';cx.lineCap='round';
+  if(id==='jab'){cx.beginPath();cx.arc(x,y,r*.55,0,7);cx.fill();cx.lineWidth=r*.12;for(const d of[-.35,0,.35]){cx.beginPath();cx.moveTo(x+sg*r*.95,y+d*r);cx.lineTo(x+sg*r*.65,y+d*r);cx.stroke()}return}
+  if(id==='overhead'){icon('high',x,y,r);return}
+  const yy=id==='low'?y+r*.35:id==='high'?y-r*.3:y;cx.lineWidth=r*.22;cx.beginPath();
+  if(id==='hook'){cx.arc(x,y+r*.4,r*.75,sg>0?-Math.PI*.15:-Math.PI*.85,sg>0?-Math.PI*.85:-Math.PI*.15,sg>0)}else{cx.moveTo(x+sg*r*.8,yy);cx.lineTo(x-sg*r*.5,yy)}
+  cx.stroke();const ex=id==='hook'?x-sg*r*.68:x-sg*r*.55,ey=id==='hook'?y+r*.05:yy;cx.beginPath();cx.moveTo(ex-sg*r*.35,ey);cx.lineTo(ex+sg*r*.1,ey-r*.32);cx.lineTo(ex+sg*r*.1,ey+r*.32);cx.closePath();cx.fill()}
+function drawImpacts(now){
+  for(const o of G.orks){if(o.state!=='strike'||!o.atk)continue;const k=Math.min(1,1-o.t/.32),sg=o.atk.side==='L'?-1:1,cxp=W/2-sg*W*.08,cyp=o.atk.id==='low'?H*.85:o.atk.id==='overhead'?H*.3:H*.45;
+    if(o.out==='hit'||o.out==='block'){if(k>.45){const a=Math.min(1,(1-k)*2.2),r=H*(.08+.18*(k-.45));cx.globalAlpha=a;
+        if(o.out==='hit'&&(o.atk.id==='jab'||o.atk.id==='hook')){cx.fillStyle=TYPES[o.type].dark;cx.beginPath();cx.arc(cxp,cyp,r,0,7);cx.fill();cx.fillStyle=TYPES[o.type].skin;cx.beginPath();cx.arc(cxp-r*.15,cyp-r*.15,r*.8,0,7);cx.fill()}
+        cx.fillStyle=o.out==='hit'?'#fff3b0':'#cfe8ff';star(cxp,cyp,r*1.2);cx.globalAlpha=1}}
+    else{cx.strokeStyle=`rgba(255,255,255,${.6*(1-k)})`;cx.lineWidth=6;cx.lineCap='round';for(let i=0;i<4;i++){const yy=cyp+(i-1.5)*H*.035;cx.beginPath();cx.moveTo(W/2+sg*W*(.3-.5*k),yy);cx.lineTo(W/2+sg*W*(.15-.5*k),yy);cx.stroke()}
+      if(k<.5)txt('Mellé!',W/2,cyp-H*.08,Math.round(H*.05),'#bfe9ff')}}
+}
 function drawOrkUI(o,now){
   if(o.state==='dead')return;const ty=TYPES[o.type],q=orkPos(o),top=q.y-(o.type==='armor'?400:370)*q.s;
   const fs=Math.max(15,Math.min(28,q.s*14+8));
-  if(o.d<.65){const side=o.lane<0?'BAL':o.lane>0?'JOBB':'BÁRMELYIK',kr=ty.need==='rúgás'?['',' (KÖZÉP)',' (FELSŐ)'][kickReq()]:'',t=ty.need?`${side} · ${ty.need.toUpperCase()}${kr}`:side;
+  if(o.d<.65&&o.state!=='wind'){const side=o.lane<0?'BAL':o.lane>0?'JOBB':'BÁRMELYIK',kr=ty.need==='rúgás'?['',' (KÖZÉP)',' (FELSŐ)'][kickReq()]:'',t=ty.need?`${side} · ${ty.need.toUpperCase()}${kr}`:side;
     cx.font=`800 ${fs}px 'Alegreya Sans',sans-serif`;const w=cx.measureText(t).width+fs*1.2;
     cx.fillStyle=ty.need?'rgba(242,193,78,.95)':'rgba(255,247,230,.9)';rr(q.x-w/2,top-fs*.8,w,fs*1.6,fs*.8);
     cx.fillStyle='#2a1708';cx.textAlign='center';cx.textBaseline='middle';cx.fillText(t,q.x,top);
     for(let i=0;i<ty.hp;i++){cx.fillStyle=i<o.hp?'#e0452f':'rgba(0,0,0,.4)';cx.beginPath();cx.arc(q.x+(i-(ty.hp-1)/2)*fs*.9,top+fs*1.3,fs*.32,0,7);cx.fill()}}
-  if(o.state==='wind'){const p=o.wt/o.wd,r=Math.max(28,Math.min(52,q.s*28+18)),y=top-fs-r-6,pulse=1+Math.sin(now/70)*.04;
+  if(o.state==='wind'){const p=o.wt/o.wd,r=Math.max(28,Math.min(52,q.s*28+18)),y=top-fs-r-6,pulse=1+Math.sin(now/70)*.04,A=ATTACKS[o.atk.id],sg=o.atk.side==='L'?-1:1;
     cx.fillStyle='rgba(160,24,12,.9)';cx.beginPath();cx.arc(q.x,y,r*pulse,0,7);cx.fill();
     cx.strokeStyle='#ffe9a8';cx.lineWidth=6;cx.beginPath();cx.arc(q.x,y,r+5,-Math.PI/2,-Math.PI/2+Math.PI*2*(1-p));cx.stroke();
-    icon(o.atk,q.x,y,r*.62);const lab=o.atk==='low'&&S.quiet?ATK.low.quiet:ATK[o.atk].label;txt(lab,q.x,y-r-r*.45,Math.round(r*.7),'#fff7e6')}
+    atkIcon(o.atk.id,q.x,y,r*.62,sg);
+    txt(A.name,q.x,y-r-r*.45,Math.round(r*.62),'#fff7e6');
+    txt(S.quiet&&A.qhint?A.qhint:A.hint,q.x,y+r+r*.55,Math.round(Math.max(13,r*.36)),'#ffe6b0')}
 }
 function drawPlayer(now){
   for(const side of['L','R']){const t=(now-G.gloves[side])/1000,k=t<.1?t/.1:t<.3?1-(t-.1)/.2:0;
@@ -598,10 +735,13 @@ function drawHUD(now){
   cx.fillStyle='rgba(22,13,8,.72)';rr(pad,pad,pw,fs*3.2,12);
   txt(`Szint ${G.lvl} · Életerő ${Math.ceil(G.hp)}/${G.maxHp}`,pad+14,pad+fs*.95,fs,'#fff7e6','left');
   cx.fillStyle='rgba(0,0,0,.5)';rr(pad+14,pad+fs*1.9,pw-28,fs*.8,fs*.4);
-  const hpk=G.hp/G.maxHp;cx.fillStyle=hpk>.5?'#6fc24a':hpk>.25?'#e6b33a':'#e0452f';if(hpk>0)rr(pad+14,pad+fs*1.9,Math.max(fs*.8,(pw-28)*hpk),fs*.8,fs*.4);
+  const bw2=pw-28,hpk=G.hp/G.maxHp,shk=Math.max(hpk,(G.hpShow||G.hp)/G.maxHp);
+  if(shk>hpk){cx.fillStyle='#fff3e0';rr(pad+14,pad+fs*1.9,Math.max(fs*.8,bw2*shk),fs*.8,fs*.4)}
+  cx.fillStyle=hpk>.5?'#6fc24a':hpk>.25?'#e6b33a':'#e0452f';if(hpk>0)rr(pad+14,pad+fs*1.9,Math.max(fs*.8,bw2*hpk),fs*.8,fs*.4);
+  if(G.dmgPop&&now-G.dmgPop.t<1100){const a=1-(now-G.dmgPop.t)/1100;cx.globalAlpha=a;txt('-'+G.dmgPop.v,pad+14+bw2*hpk+fs*.6,pad+fs*2.3+(1-a)*fs*1.5,Math.round(fs*1.5),'#ff5a4a','left');cx.globalAlpha=1}
   cx.fillStyle='rgba(22,13,8,.72)';rr(W-pad-Math.min(W*.3,300),pad,Math.min(W*.3,300),fs*3.2,12);
   txt(String(G.score),W-pad-14,pad+fs*1.1,Math.round(fs*1.5),'#f2c14e','right');
-  txt(G.practice?'pont · gyakorlás':`pont · ${G.wave+1}/${WAVES.length}. hullám`,W-pad-14,pad+fs*2.4,Math.round(fs*.8),'#fff7e6','right');
+  txt(G.practice?'pont · gyakorlás':`pont · ${STAGES[G.stage].name} · ${G.wave+1}/${G.waves.length}`,W-pad-14,pad+fs*2.4,Math.round(fs*.8),'#fff7e6','right');
   const e=G.errors;txt(`Találat ${G.hits} · Hiba ${e.rossz+e.hatas+e.sebzes}`,W/2,pad+fs*.9,Math.round(fs*.9),'#fff7e6');
   if(G.combo.length&&now-G.combo[G.combo.length-1].at<2200)txt('Kombó: '+G.combo.map(c=>c.t).join(' · '),W/2,pad+fs*2.1,Math.round(fs*.75),'#ffe6b0');
   if(G.banner&&now-G.banner.t<3200){const a=Math.min(1,(3200-(now-G.banner.t))/400);cx.globalAlpha=a;txt(G.banner.title,W/2,H*.2,Math.round(Math.min(W*.05,H*.075)),'#f2c14e');txt(G.banner.sub,W/2,H*.2+H*.07,Math.round(fs*1.05),'#fff7e6');cx.globalAlpha=1}
@@ -750,7 +890,7 @@ function render(now){
   if(mode==='calib'){drawCalib(now);return}
   if(mode==='legcal'){drawLegcal(now);drawGest();return}
   if(G&&G.practice&&mode!=='menu'){drawPractice(now);if(input==='cam')drawGest();return}
-  if(G&&mode!=='menu'){drawPlayer(now);drawHUD(now);if(input==='cam'&&camOn)drawMini(now);else drawKeysHelp()}
+  if(G&&mode!=='menu'){drawImpacts(now);drawPlayer(now);drawHUD(now);if(input==='cam'&&camOn)drawMini(now);else drawKeysHelp()}
   if(input==='cam'&&mode!=='menu')drawGest();
 }
 let lastT=performance.now();
@@ -782,14 +922,35 @@ $('bCam').onclick=()=>startCam('new',$('bCam'));$('bPrac').onclick=()=>startCam(
 $('bKeys').onclick=()=>{ensureAudio();goFull();input='keys';keepAwake();newGame()};
 $('bCast').onclick=()=>{castFrom='menu';showOverlay('cast')};$('bCast2').onclick=()=>{castFrom='pause';showOverlay('cast')};$('bCastBack').onclick=()=>showOverlay(castFrom);
 $('bResume').onclick=resume;$('bRecal').onclick=()=>{if(input==='cam'&&camOn)startCalib('resume');else resume()};
-$('bMenu').onclick=toMenu;$('bMenu2').onclick=toMenu;$('bAgain').onclick=()=>{ensureAudio();newGame()};
-let resetArm=0;$('bReset').onclick=()=>{const b=$('bReset');if(Date.now()-resetArm<4000){hero=freshHero();saveHero();heroLine();b.textContent='Törölve';resetArm=0}else{resetArm=Date.now();b.textContent='Biztos? Nyomd meg újra'}setTimeout(()=>{b.textContent='Haladás törlése'},4000)};
+$('bMenu').onclick=toMenu;$('bMenu2').onclick=toMenu;$('bAgain').onclick=()=>{ensureAudio();newGame(false,G?G.stage:undefined)};
+$('bNext').onclick=()=>{ensureAudio();const n=G?Math.min(STAGES.length-1,G.stage+1):nextStage();selStage=n;newGame(false,n)};
+function renderStages(){const box=$('stageList');if(!box)return;box.textContent='';const nx=nextStage();
+  STAGES.forEach((sg,i)=>{const b=document.createElement('button'),rec=hero.stages[i],un=stageUnlocked(i),sel=(selStage!=null?selStage:nx)===i;
+    b.className='stg'+(rec&&rec.done?' done':'')+(un?'':' locked')+(sel?' sel':'');
+    b.textContent=(i+1)+'. '+sg.name;const sm=document.createElement('small');
+    sm.textContent=!un?'🔒 Zárva – előbb teljesítsd az előzőt':rec&&rec.done?'✓ Teljesítve · legjobb: '+rec.best+' pont':(i===nx?'▶ Következő · ':'')+sg.sub;b.appendChild(sm);
+    b.onclick=()=>{if(!un)return;selStage=i;renderStages()};box.appendChild(b)});
+  const cur=selStage!=null?selStage:nx;$('bCam').textContent='▶ START – '+STAGES[cur].name}
+function renderProfiles(){const sel=$('sProf');sel.textContent='';for(const n of Object.keys(PR.list)){const o=document.createElement('option');o.value=n;o.textContent=n;sel.appendChild(o)}sel.value=PR.cur}
+$('sProf').onchange=e=>{const n=e.target.value;if(!PR.list[n])return;PR.cur=n;hero=PR.list[n];selStage=null;saveLocal();heroLine();renderStages()};
+$('bNewProf').onclick=()=>{$('newProfRow').style.display='';$('iProf').value='';$('iProf').focus()};
+$('bProfCancel').onclick=()=>{$('newProfRow').style.display='none'};
+$('bProfOk').onclick=()=>{const n=$('iProf').value.trim().slice(0,24);if(BADNAME(n))return;if(!PR.list[n])PR.list[n]=freshHero();PR.cur=n;hero=PR.list[n];selStage=null;$('newProfRow').style.display='none';saveHero();renderProfiles();heroLine();renderStages()};
+$('iProf').onkeydown=e=>{if(e.key==='Enter')$('bProfOk').click()};
+let delArm=0;$('bDelProf').onclick=()=>{const b=$('bDelProf');if(Object.keys(PR.list).length<2){b.textContent='Az utolsó nem törölhető';setTimeout(()=>b.textContent='Törlés',2500);return}
+  if(Date.now()-delArm<4000){const n=PR.cur;delete PR.list[n];cloudDelete(n);PR.cur=Object.keys(PR.list)[0];hero=PR.list[PR.cur];selStage=null;saveLocal();renderProfiles();heroLine();renderStages();b.textContent='Törölve';delArm=0}
+  else{delArm=Date.now();b.textContent='Biztos? '+PR.cur+' törlése'}setTimeout(()=>{b.textContent='Törlés'},4000)};
+$('iCloudUrl').value=S.cloudUrl||'';$('iCloudKey').value=S.cloudKey||'';
+$('bCloudSave').onclick=async()=>{S.cloudUrl=$('iCloudUrl').value.trim();S.cloudKey=$('iCloudKey').value.trim();if(S.cloudKey.startsWith('sb_secret')){S.cloudKey='';$('iCloudKey').value='';saveS();setCloud('Ez a TITKOS kulcs – ide a publishable (sb_publishable_…) kulcs kell! A titkosat ne add meg sehol a játékban.');return}saveS();if(!cloudOn()){setCloud('Add meg az URL-t és a kulcsot');return}setCloud('Kapcsolódás…');await cloudPull();for(const n of Object.keys(PR.list))await cloudPush(n)};
+$('bCloudPull').onclick=()=>{if(!cloudOn()){setCloud('Előbb add meg az URL-t és a kulcsot');return}setCloud('Letöltés…');cloudPull()};
+$('bCopySql').onclick=async()=>{try{await navigator.clipboard.writeText($('sqlBox').textContent);setCloud('SQL kimásolva – illeszd be a Supabase SQL Editorba, és futtasd')}catch(e){setCloud('Nem sikerült másolni – jelöld ki kézzel a lenti szöveget')}};
+let resetArm=0;$('bReset').onclick=()=>{const b=$('bReset');if(Date.now()-resetArm<4000){hero=freshHero();PR.list[PR.cur]=hero;selStage=null;saveHero();heroLine();renderStages();b.textContent='Törölve';resetArm=0}else{resetArm=Date.now();b.textContent='Biztos? Nyomd meg újra'}setTimeout(()=>{b.textContent='Haladás törlése'},4000)};
 $('sWeapon').value=S.weapon;$('sSword').value=S.swordHand;$('sWeapon').onchange=e=>{S.weapon=e.target.value;saveS()};$('sSword').onchange=e=>{S.swordHand=e.target.value;saveS()};
 $('sDiff').value=S.diff;$('sSens').value=S.sens;$('sQuiet').checked=S.quiet;$('sSound').checked=S.sound;$('sModel').checked=S.model==='full';
 $('sDiff').onchange=e=>{S.diff=e.target.value;saveS()};$('sSens').oninput=e=>{S.sens=+e.target.value;saveS()};
 $('sQuiet').onchange=e=>{S.quiet=e.target.checked;saveS()};$('sSound').onchange=e=>{S.sound=e.target.checked;saveS()};
 $('sModel').onchange=e=>{S.model=e.target.checked?'full':'lite';saveS();if(camOn){landmarker=null;camOn=false}};
-heroLine();requestAnimationFrame(loop);
+renderProfiles();heroLine();renderStages();if(cloudOn())cloudPull();requestAnimationFrame(loop);
 }
 </script>
 </body>
