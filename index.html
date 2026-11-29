@@ -43,6 +43,8 @@ input[type=checkbox]{width:24px;height:24px}
   .stg small{display:block;font-weight:500;font-size:15px;opacity:.85}.stg.done{border-color:#6fc24a}.stg.sel{border-color:var(--gold);background:rgba(242,193,78,.18)}
   .stg.locked{opacity:.45;cursor:not-allowed}
   .sql{background:#120c08;border:1px solid #6b4a2b;border-radius:8px;padding:10px;font-size:13px;overflow-x:auto;white-space:pre}
+.aform label{display:flex;flex-direction:column;align-items:stretch;gap:4px;margin:8px 0}
+#aMsg{font-weight:700;color:#ffe6b0}
 details summary{cursor:pointer;font-size:19px;font-weight:800;color:var(--gold);min-height:40px;display:flex;align-items:center}
 </style>
 </head>
@@ -52,9 +54,14 @@ details summary{cursor:pointer;font-size:19px;font-weight:800;color:var(--gold);
 
 <div class="overlay on" id="menu"><div class="card">
   <h1>Fitness Kalandor</h1>
-  <p>Ork Aréna – puszta kézzel: ütés, rúgás, kitérés, védekezés. <span class="small">(13. verzió – felhőmentés beállítva)</span></p>
-  <div class="row"><label>Ki játszik? <select id="sProf"></select></label><button class="alt" id="bNewProf">+ Új játékos</button><button class="alt" id="bDelProf">Törlés</button></div>
-  <div class="row" id="newProfRow" style="display:none"><input id="iProf" maxlength="24" placeholder="Játékos neve" class="inp"><button id="bProfOk">Hozzáadás</button><button class="alt" id="bProfCancel">Mégse</button></div>
+  <p>Ork Aréna – puszta kézzel: ütés, rúgás, kitérés, védekezés. <span class="small">(14. verzió – saját fiók e-maillel és jelszóval)</span></p>
+  <div class="row" id="acctIn" style="display:none"><span class="hero" id="acctName"></span><button class="alt" id="bLogout">Kijelentkezés</button><span class="small" id="cloudMsg"></span></div>
+  <div id="acctOut">
+    <div class="row"><button id="bLogin">Belépés / Regisztráció</button><span class="small">Fiókkal bárhonnan folytathatod a játékot.</span></div>
+    <div class="row"><label>Vendégként: <select id="sProf"></select></label><button class="alt" id="bNewProf">+ Új vendég</button><button class="alt" id="bDelProf">Törlés</button></div>
+    <div class="row" id="newProfRow" style="display:none"><input id="iProf" maxlength="24" placeholder="Vendég neve" class="inp"><button id="bProfOk">Hozzáadás</button><button class="alt" id="bProfCancel">Mégse</button></div>
+    <p class="small">Vendégként a haladás csak ezen az eszközön marad meg.</p>
+  </div>
   <p class="hero" id="heroLine"></p>
   <h3>1. Beállítások</h3>
   <div class="set">
@@ -100,22 +107,6 @@ details summary{cursor:pointer;font-size:19px;font-weight:800;color:var(--gold);
   <p class="small">Billentyűs teszt: A/D egyenes, Q/E horog, Z/C felütés, X/V könyökütés, J/L rúgás, U/O oldalrúgás, S guggolás (tartsd), W ugrás, T térd, Szóköz blokk (tartsd), P szünet.</p>
   </details>
   <p class="small">A kamerakép nem hagyja el az eszközt, a mozgásfelismerés helyben fut. Hagyj magad körül szabad helyet.</p>
-  <details><summary>Felhőmentés (Supabase) – több eszközön ugyanaz a haladás</summary>
-    <p class="small">A mentés mindig megmarad ezen az eszközön. Ha megadod a Supabase-projekted adatait, a játékosok haladása a felhőbe is mentődik, és bármelyik eszközön betölthető.</p>
-    <div class="set"><label>Projekt URL <input id="iCloudUrl" class="inp" placeholder="https://xxxx.supabase.co"></label><label>Publishable kulcs <input id="iCloudKey" class="inp" placeholder="sb_publishable_…"></label></div>
-    <div class="row"><button class="alt" id="bCloudSave">Mentés és kapcsolódás</button><button class="alt" id="bCloudPull">Letöltés a felhőből</button><button class="alt" id="bCopySql">SQL másolása</button></div>
-    <p id="cloudMsg" class="small"></p>
-    <pre class="sql" id="sqlBox">create table if not exists fk_profiles (
-  name text primary key,
-  data jsonb not null,
-  updated_at timestamptz not null default now()
-);
-alter table fk_profiles enable row level security;
-create policy "fk_select" on fk_profiles for select using (true);
-create policy "fk_insert" on fk_profiles for insert with check (true);
-create policy "fk_update" on fk_profiles for update using (true);
-create policy "fk_delete" on fk_profiles for delete using (true);</pre>
-  </details>
   <div class="row"><button class="alt" id="bKeys">Billentyűs teszt (kamera nélkül)</button><button class="alt" id="bReset">Haladás törlése</button></div>
 </div></div>
 
@@ -139,6 +130,19 @@ create policy "fk_delete" on fk_profiles for delete using (true);</pre>
   <p>USB-C–HDMI adapterrel a legkisebb a késés, ha a tableted támogatja a képkimenetet.</p>
   <p class="small">Tipp: fordítsd fekvőbe a tabletet, és kapcsold be a teljes képernyőt, így kitölti a TV-t.</p>
   <div class="row"><button class="alt" id="bCastBack">Vissza</button></div>
+</div></div>
+
+<div class="overlay" id="auth"><div class="card" style="max-width:560px">
+  <h2 id="authTitle">Belépés</h2>
+  <div class="row" id="authTabs"><button class="alt" id="tabIn" type="button">Belépés</button><button class="alt" id="tabUp" type="button">Regisztráció</button><button class="alt" id="tabFg" type="button">Elfelejtett jelszó</button></div>
+  <form id="authForm" class="aform">
+    <label id="lUser">Felhasználónév <input id="aUser" class="inp" maxlength="24" autocomplete="nickname"></label>
+    <label id="lEmail">E-mail cím <input id="aEmail" type="email" class="inp" autocomplete="email"></label>
+    <label id="lPw">Jelszó <input id="aPw" type="password" class="inp" autocomplete="current-password"></label>
+    <label id="lPw2">Jelszó még egyszer <input id="aPw2" type="password" class="inp" autocomplete="new-password"></label>
+    <div class="row"><button id="aGo" type="submit">Belépés</button><button class="alt" type="button" id="aBack">Vissza</button></div>
+  </form>
+  <p id="aMsg"></p>
 </div></div>
 
 <div class="overlay" id="end"><div class="card">
@@ -172,25 +176,54 @@ function loadProfiles(){
   return{cur:'Játékos 1',list:{'Játékos 1':h}}}
 let PR=loadProfiles(),hero=PR.list[PR.cur];
 const saveLocal=()=>{try{localStorage.setItem(PKEY,JSON.stringify(PR))}catch(e){}};
-const saveHero=()=>{hero.updated=Date.now();PR.list[PR.cur]=hero;saveLocal();cloudPush(PR.cur)};
-/* ---------- felhő (Supabase REST) ---------- */
-const cloudOn=()=>!!(S.cloudUrl&&S.cloudKey);
-const cloudHdr=()=>S.cloudKey.startsWith('sb_')?{apikey:S.cloudKey,'Content-Type':'application/json'}:{apikey:S.cloudKey,Authorization:'Bearer '+S.cloudKey,'Content-Type':'application/json'};
-const cloudBase=()=>S.cloudUrl.trim().replace(/\/+$/,'')+'/rest/v1/fk_profiles';
+/* ---------- fiók (Supabase Auth) ---------- */
+const AKEY='fitnessKalandor.auth.v1';
+let AUTH=null;try{AUTH=JSON.parse(localStorage.getItem(AKEY))}catch(e){}
+if(AUTH&&!(AUTH.user&&AUTH.user.id&&AUTH.refresh_token))AUTH=null;
+const saveAuth=()=>{try{AUTH?localStorage.setItem(AKEY,JSON.stringify(AUTH)):localStorage.removeItem(AKEY)}catch(e){}};
+const acctKey=()=>'fitnessKalandor.acct.'+AUTH.user.id;
+const cacheAcct=()=>{try{localStorage.setItem(acctKey(),JSON.stringify(hero))}catch(e){}};
+const saveHero=()=>{hero.updated=Date.now();if(AUTH){cacheAcct();cloudSave()}else{PR.list[PR.cur]=hero;saveLocal()}};
 function setCloud(m){const e=$('cloudMsg');if(e)e.textContent=m}
-async function cloudPush(name){if(!cloudOn()||!PR.list[name])return;
-  try{const r=await fetch(cloudBase()+'?on_conflict=name',{method:'POST',headers:Object.assign(cloudHdr(),{Prefer:'resolution=merge-duplicates'}),body:JSON.stringify([{name,data:PR.list[name],updated_at:new Date(PR.list[name].updated||Date.now()).toISOString()}])});
-    setCloud(r.ok?`Felhőbe mentve: ${name} ✓`:'Felhőmentés hiba ('+r.status+') – ellenőrizd az URL-t, a kulcsot és a táblát')}catch(e){setCloud('A felhő nem érhető el – a mentés megmaradt ezen az eszközön')}}
-async function cloudPull(){if(!cloudOn())return;
-  try{const r=await fetch(cloudBase()+'?select=name,data,updated_at',{headers:cloudHdr()});if(!r.ok){setCloud('Letöltés hiba ('+r.status+')');return}
-    const rows=await r.json();let n=0;
-    for(const row of(Array.isArray(rows)?rows:[])){if(!row||typeof row.name!=='string'||BADNAME(row.name))continue;const nm=row.name.slice(0,24),rem=sanitizeHero(row.data),loc=PR.list[nm];
-      if(!loc||rem.updated>loc.updated){PR.list[nm]=rem;n++}}
-    hero=PR.list[PR.cur]||hero;saveLocal();renderProfiles();renderStages();heroLine();setCloud(`Felhő rendben: ${rows.length} játékos, ${n} frissítve ✓`)}catch(e){setCloud('A felhő nem érhető el')}}
-async function cloudDelete(name){if(!cloudOn())return;try{await fetch(cloudBase()+'?name=eq.'+encodeURIComponent(name),{method:'DELETE',headers:cloudHdr()})}catch(e){}}
+const supa=()=>S.cloudUrl.trim().replace(/\/+$/,'');
+function hdr(tok){const h={apikey:S.cloudKey,'Content-Type':'application/json'};if(tok)h.Authorization='Bearer '+tok;return h}
+async function api(path,opt){let r;try{r=await fetch(supa()+path,opt||{})}catch(e){return{ok:false,status:0,j:null}}let j=null;try{j=await r.json()}catch(e){}return{ok:r.ok,status:r.status,j}}
+const HU={'Invalid login credentials':'Hibás e-mail cím vagy jelszó.','Email not confirmed':'Még nem erősítetted meg az e-mail címed – nézd meg a postafiókodat (a spam mappát is).',
+  'User already registered':'Ezzel az e-mail címmel már van fiók – lépj be, vagy kérj új jelszót.','Password should be at least 6 characters.':'A jelszó legalább 6 karakter legyen.',
+  'Unable to validate email address: invalid format':'Az e-mail cím formátuma hibás.','Email rate limit exceeded':'Túl sok e-mail ment ki rövid idő alatt – próbáld újra egy óra múlva.'};
+const errOf=r=>r.status===0?'Nincs internetkapcsolat, vagy a szerver nem érhető el.':(HU[(r.j&&(r.j.msg||r.j.error_description||r.j.message))]||(r.j&&(r.j.msg||r.j.error_description||r.j.message))||('Hiba ('+r.status+')'));
+function setSession(j,user){const u=user||j.user;AUTH={access_token:j.access_token,refresh_token:j.refresh_token,expires_at:Date.now()+((Number(j.expires_in)||3600)-60)*1000,
+  user:{id:String(u.id),email:String(u.email||'')},username:String((u.user_metadata&&u.user_metadata.username)||String(u.email||'játékos').split('@')[0]).slice(0,24)};saveAuth()}
+async function token(){if(!AUTH)return null;if(Date.now()<AUTH.expires_at)return AUTH.access_token;
+  const r=await api('/auth/v1/token?grant_type=refresh_token',{method:'POST',headers:hdr(),body:JSON.stringify({refresh_token:AUTH.refresh_token})});
+  if(r.ok&&r.j&&r.j.access_token){const un=AUTH.username;setSession(r.j);if(un)AUTH.username=un;saveAuth();return AUTH.access_token}
+  if(r.status>=400&&r.status<500){AUTH=null;saveAuth();renderAccount();setCloud('')}return null}
+async function cloudLoad(){const t=await token();if(!t)return undefined;
+  const r=await api('/rest/v1/fk_saves?select=username,data,updated_at&user_id=eq.'+encodeURIComponent(AUTH.user.id),{headers:hdr(t)});
+  if(!r.ok){setCloud('Betöltési hiba ('+r.status+')');return undefined}return Array.isArray(r.j)&&r.j[0]?r.j[0]:null}
+async function cloudSave(){if(!AUTH)return;const t=await token();if(!t){setCloud('Nincs kapcsolat – a mentés megmaradt ezen az eszközön');return}
+  const r=await api('/rest/v1/fk_saves?on_conflict=user_id',{method:'POST',headers:Object.assign(hdr(t),{Prefer:'resolution=merge-duplicates'}),
+    body:JSON.stringify([{user_id:AUTH.user.id,username:AUTH.username,data:hero,updated_at:new Date().toISOString()}])});
+  setCloud(r.ok?'Mentve a fiókodba ✓':'Mentési hiba ('+r.status+') – a mentés megmaradt ezen az eszközön')}
+async function afterLogin(){
+  let cached=null;try{cached=JSON.parse(localStorage.getItem(acctKey()))}catch(e){}
+  if(cached)hero=sanitizeHero(cached);
+  const row=await cloudLoad();
+  if(row&&row.data){const rem=sanitizeHero(row.data);if(!cached||rem.updated>=hero.updated)hero=rem;if(row.username)AUTH.username=String(row.username).slice(0,24);saveAuth();cacheAcct();setCloud('Fiók betöltve ✓')}
+  else if(row===null){if(!cached)hero=sanitizeHero(PR.list[PR.cur]);hero.updated=Date.now();cacheAcct();await cloudSave()}
+  selStage=null;renderAccount();heroLine();renderStages()}
+async function signOut(){const t=AUTH&&AUTH.access_token;AUTH=null;saveAuth();if(t)api('/auth/v1/logout',{method:'POST',headers:hdr(t)});
+  hero=PR.list[PR.cur];selStage=null;setCloud('');renderAccount();heroLine();renderStages()}
+async function handleAuthHash(){const h=location.hash.slice(1);if(!h||(h.indexOf('access_token=')<0&&h.indexOf('error')<0))return;
+  const q=new URLSearchParams(h);try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}
+  if(q.get('error_description')){openAuth('in',q.get('error_description').replace(/\+/g,' '));return}
+  const at=q.get('access_token'),rt=q.get('refresh_token');if(!at||!rt)return;
+  const r=await api('/auth/v1/user',{headers:hdr(at)});if(!r.ok||!r.j||!r.j.id){openAuth('in','A link lejárt vagy hibás – lépj be, vagy kérj újat.');return}
+  setSession({access_token:at,refresh_token:rt,expires_in:q.get('expires_in')},r.j);
+  if(q.get('type')==='recovery'){openAuth('newpw','Add meg az új jelszavad.')}else{await afterLogin();setCloud('E-mail megerősítve, bejelentkeztél ✓')}}
 const S={diff:'normal',sens:1,quiet:false,sound:true,model:'lite',weapon:'hand',swordHand:'R',cloudUrl:'',cloudKey:''};
 try{Object.assign(S,JSON.parse(localStorage.getItem(SKEY))||{})}catch(e){}
-if(!S.cloudUrl&&!S.cloudKey){S.cloudUrl='https://dtqymlycecigtpklxfrw.supabase.co';S.cloudKey='sb_publishable_qgIktJXyH_v3baYULGePSg_QLGVfje6'}
+S.cloudUrl='https://dtqymlycecigtpklxfrw.supabase.co';S.cloudKey='sb_publishable_qgIktJXyH_v3baYULGePSg_QLGVfje6';
 const saveS=()=>{try{localStorage.setItem(SKEY,JSON.stringify(S))}catch(e){}};
 function levelInfo(xp){let l=1,need=100,acc=0;while(xp>=acc+need){acc+=need;l++;need=100+60*(l-1)}return{lvl:l,into:xp-acc,need}}
 function derived(h){const lvl=levelInfo(h.xp).lvl;return{lvl,ero:1+Math.floor(h.tStrikes/60),ugy:1+Math.floor(h.tDodge/15),allo:1+Math.floor(h.tActive/120),elet:100+(lvl-1)*10}}
@@ -906,7 +939,7 @@ function resize(){DPR=Math.min(2,window.devicePixelRatio||1);W=innerWidth;H=inne
 addEventListener('resize',resize);resize();
 
 /* ---------- menük ---------- */
-function showOverlay(id){for(const o of['menu','pause','end','cast'])$(o).classList.toggle('on',o===id)}
+function showOverlay(id){for(const o of['menu','pause','end','cast','auth'])$(o).classList.toggle('on',o===id)}
 let castFrom='menu';
 function pauseGame(){if(mode==='play'){mode='pause';showOverlay('pause')}}
 function resume(){if(mode==='pause'){mode='play';showOverlay(null)}}
@@ -938,19 +971,46 @@ $('bProfCancel').onclick=()=>{$('newProfRow').style.display='none'};
 $('bProfOk').onclick=()=>{const n=$('iProf').value.trim().slice(0,24);if(BADNAME(n))return;if(!PR.list[n])PR.list[n]=freshHero();PR.cur=n;hero=PR.list[n];selStage=null;$('newProfRow').style.display='none';saveHero();renderProfiles();heroLine();renderStages()};
 $('iProf').onkeydown=e=>{if(e.key==='Enter')$('bProfOk').click()};
 let delArm=0;$('bDelProf').onclick=()=>{const b=$('bDelProf');if(Object.keys(PR.list).length<2){b.textContent='Az utolsó nem törölhető';setTimeout(()=>b.textContent='Törlés',2500);return}
-  if(Date.now()-delArm<4000){const n=PR.cur;delete PR.list[n];cloudDelete(n);PR.cur=Object.keys(PR.list)[0];hero=PR.list[PR.cur];selStage=null;saveLocal();renderProfiles();heroLine();renderStages();b.textContent='Törölve';delArm=0}
+  if(Date.now()-delArm<4000){const n=PR.cur;delete PR.list[n];PR.cur=Object.keys(PR.list)[0];hero=PR.list[PR.cur];selStage=null;saveLocal();renderProfiles();heroLine();renderStages();b.textContent='Törölve';delArm=0}
   else{delArm=Date.now();b.textContent='Biztos? '+PR.cur+' törlése'}setTimeout(()=>{b.textContent='Törlés'},4000)};
-$('iCloudUrl').value=S.cloudUrl||'';$('iCloudKey').value=S.cloudKey||'';
-$('bCloudSave').onclick=async()=>{S.cloudUrl=$('iCloudUrl').value.trim();S.cloudKey=$('iCloudKey').value.trim();if(S.cloudKey.startsWith('sb_secret')){S.cloudKey='';$('iCloudKey').value='';saveS();setCloud('Ez a TITKOS kulcs – ide a publishable (sb_publishable_…) kulcs kell! A titkosat ne add meg sehol a játékban.');return}saveS();if(!cloudOn()){setCloud('Add meg az URL-t és a kulcsot');return}setCloud('Kapcsolódás…');await cloudPull();for(const n of Object.keys(PR.list))await cloudPush(n)};
-$('bCloudPull').onclick=()=>{if(!cloudOn()){setCloud('Előbb add meg az URL-t és a kulcsot');return}setCloud('Letöltés…');cloudPull()};
-$('bCopySql').onclick=async()=>{try{await navigator.clipboard.writeText($('sqlBox').textContent);setCloud('SQL kimásolva – illeszd be a Supabase SQL Editorba, és futtasd')}catch(e){setCloud('Nem sikerült másolni – jelöld ki kézzel a lenti szöveget')}};
-let resetArm=0;$('bReset').onclick=()=>{const b=$('bReset');if(Date.now()-resetArm<4000){hero=freshHero();PR.list[PR.cur]=hero;selStage=null;saveHero();heroLine();renderStages();b.textContent='Törölve';resetArm=0}else{resetArm=Date.now();b.textContent='Biztos? Nyomd meg újra'}setTimeout(()=>{b.textContent='Haladás törlése'},4000)};
+
+let resetArm=0;$('bReset').onclick=()=>{const b=$('bReset');if(Date.now()-resetArm<4000){hero=freshHero();if(!AUTH)PR.list[PR.cur]=hero;selStage=null;saveHero();heroLine();renderStages();b.textContent='Törölve';resetArm=0}else{resetArm=Date.now();b.textContent='Biztos? Nyomd meg újra'}setTimeout(()=>{b.textContent='Haladás törlése'},4000)};
 $('sWeapon').value=S.weapon;$('sSword').value=S.swordHand;$('sWeapon').onchange=e=>{S.weapon=e.target.value;saveS()};$('sSword').onchange=e=>{S.swordHand=e.target.value;saveS()};
 $('sDiff').value=S.diff;$('sSens').value=S.sens;$('sQuiet').checked=S.quiet;$('sSound').checked=S.sound;$('sModel').checked=S.model==='full';
 $('sDiff').onchange=e=>{S.diff=e.target.value;saveS()};$('sSens').oninput=e=>{S.sens=+e.target.value;saveS()};
 $('sQuiet').onchange=e=>{S.quiet=e.target.checked;saveS()};$('sSound').onchange=e=>{S.sound=e.target.checked;saveS()};
 $('sModel').onchange=e=>{S.model=e.target.checked?'full':'lite';saveS();if(camOn){landmarker=null;camOn=false}};
-renderProfiles();heroLine();renderStages();if(cloudOn())cloudPull();requestAnimationFrame(loop);
+/* fiók felület */
+let authMode='in';
+function renderAccount(){const on=!!AUTH;$('acctIn').style.display=on?'':'none';$('acctOut').style.display=on?'none':'';if(on)$('acctName').textContent='Bejelentkezve: '+AUTH.username+' ('+AUTH.user.email+')'}
+function openAuth(m,msg){authMode=m;const T={in:'Belépés',up:'Regisztráció',fg:'Elfelejtett jelszó',newpw:'Új jelszó'};$('authTitle').textContent=T[m];
+  const show=(id,v)=>{$(id).style.display=v?'':'none'};show('lUser',m==='up');show('lEmail',m!=='newpw');show('lPw',m!=='fg');show('lPw2',m==='up'||m==='newpw');show('authTabs',m!=='newpw');
+  $('aPw').autocomplete=m==='in'?'current-password':'new-password';$('aGo').textContent={in:'Belépés',up:'Fiók létrehozása',fg:'Új jelszó kérése e-mailben',newpw:'Jelszó mentése'}[m];
+  for(const[t,k]of[['tabIn','in'],['tabUp','up'],['tabFg','fg']])$(t).classList.toggle('alt',k!==m);
+  $('aMsg').textContent=msg||'';showOverlay('auth')}
+$('bLogin').onclick=()=>openAuth('in');$('tabIn').onclick=()=>openAuth('in');$('tabUp').onclick=()=>openAuth('up');$('tabFg').onclick=()=>openAuth('fg');
+$('aBack').onclick=()=>showOverlay('menu');$('bLogout').onclick=()=>signOut();
+$('authForm').onsubmit=async e=>{e.preventDefault();const m=authMode,u=$('aUser').value.trim().slice(0,24),em=$('aEmail').value.trim(),pw=$('aPw').value,pw2=$('aPw2').value,msg=$('aMsg'),go=$('aGo');
+  if(m!=='newpw'&&!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)){msg.textContent='Adj meg egy érvényes e-mail címet.';return}
+  if(m==='up'&&u.length<2){msg.textContent='A felhasználónév legalább 2 karakter legyen.';return}
+  if(m!=='fg'&&pw.length<6){msg.textContent='A jelszó legalább 6 karakter legyen.';return}
+  if((m==='up'||m==='newpw')&&pw!==pw2){msg.textContent='A két jelszó nem egyezik.';return}
+  go.disabled=true;msg.textContent='Egy pillanat…';const back=location.origin+location.pathname;let r;
+  try{
+    if(m==='in'){r=await api('/auth/v1/token?grant_type=password',{method:'POST',headers:hdr(),body:JSON.stringify({email:em,password:pw})});
+      if(r.ok&&r.j&&r.j.access_token){setSession(r.j);await afterLogin();showOverlay('menu')}else msg.textContent=errOf(r)}
+    else if(m==='up'){r=await api('/auth/v1/signup?redirect_to='+encodeURIComponent(back),{method:'POST',headers:hdr(),body:JSON.stringify({email:em,password:pw,data:{username:u}})});
+      if(!r.ok)msg.textContent=errOf(r);
+      else if(r.j&&r.j.access_token){setSession(r.j);AUTH.username=u;saveAuth();await afterLogin();showOverlay('menu')}
+      else msg.textContent='Kész! Küldtünk egy megerősítő e-mailt a(z) '+em+' címre. Kattints a benne lévő linkre, és utána már be is léphetsz.'}
+    else if(m==='fg'){r=await api('/auth/v1/recover?redirect_to='+encodeURIComponent(back),{method:'POST',headers:hdr(),body:JSON.stringify({email:em})});
+      msg.textContent=r.ok?'Ha van fiók ezzel a címmel, küldtünk egy e-mailt. A benne lévő linkkel új jelszót adhatsz meg.':errOf(r)}
+    else{const t=await token();r=await api('/auth/v1/user',{method:'PUT',headers:hdr(t),body:JSON.stringify({password:pw})});
+      if(r.ok){await afterLogin();showOverlay('menu');setCloud('Új jelszó elmentve ✓')}else msg.textContent=errOf(r)}
+  }finally{go.disabled=false}};
+renderProfiles();renderAccount();
+if(AUTH){try{const c=JSON.parse(localStorage.getItem(acctKey()));if(c)hero=sanitizeHero(c)}catch(e){}afterLogin()}
+heroLine();renderStages();handleAuthHash();requestAnimationFrame(loop);
 }
 </script>
 </body>
